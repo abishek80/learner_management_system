@@ -1,0 +1,48 @@
+Department -> Course -> Learner -> Learner Details (Profile, Enrolled Courses, Payment Details and Attendance Details)
+
+Department :
+    Department Name
+    Status
+
+Course :
+    Department Name
+    Course Name
+    Description
+    Amount (USD)
+    Status 
+
+Learners : 
+    Name
+    Email
+    Phone Number
+    Adddress
+    Country
+    Status
+
+Learner Courses :
+    Select Learner
+    Select Category
+    Select Course
+    Amount (USD)
+    Prefer Currency
+    Currency Value
+    Classes Type (weekly / monthly)
+    Classes Count 
+    Status
+
+Payment Details : 
+    Select Learner
+    Select Course
+    Amount (Local Currency)
+    Amount (USD)
+    Payment Date
+    Payment Method
+    Payment ID
+    Payment Reference
+    Payment Status
+
+Attendance Details : 
+    Select Learner
+    Select Course
+    Attendance Date
+    Attendance Status

@@ -1,0 +1,1125 @@
+<?php 
+defined('BASEPATH') OR exit('No direct script access allowed');
+
+class Web extends CI_Controller {
+
+    public function __construct()
+    {
+        parent::__construct();
+        // Check if user is logged in
+        if (!$this->session->userdata('loggedin')) {
+            redirect(base_url() . 'login');
+        }
+    }
+
+    public function index()
+    {
+        // Active Learners Count
+        $this->db->where(array('status' => 'active', 'delete_status' => 0));
+        $data['active_learners'] = $this->db->count_all_results('learner');
+
+        // Overall Collection
+        $this->db->select_sum('amount_local');
+        $this->db->where('delete_status', 0);
+        $pay_query = $this->db->get('payment');
+        $data['overall_collection'] = $pay_query->row()->amount_local ?? 0.00;
+
+        // Overall Courses
+        $this->db->where('delete_status', 0);
+        $data['overall_courses'] = $this->db->count_all_results('course');
+
+        // Recent Attendance
+        $this->db->select('l.name as learner_name, c.course_name, a.attendance_date, a.attendance_status, a.id');
+        $this->db->from('attendance a');
+        $this->db->join('learner l', 'l.id = a.learner_id');
+        $this->db->join('course c', 'c.id = a.course_id');
+        $this->db->where('a.delete_status', 0);
+        $this->db->order_by('a.attendance_date', 'DESC');
+        $this->db->limit(10);
+        $data['recent_attendance'] = $this->db->get()->result();
+
+        $this->load->view('settings/header');
+        $this->load->view('dashboard', $data);
+        $this->load->view('settings/footer');
+    }
+
+    public function logout()
+    {
+        $this->session->sess_destroy();
+        redirect(base_url() . 'login');
+    }
+
+    // Generic AJAX Helpers
+    public function changeStatus() {
+        $fieldId = $this->input->post('fieldId');
+        $tableName = $this->input->post('tableName');
+        $statusValue = $this->input->post('statusValue');
+        
+        $columnName = ($tableName == 'payment') ? 'payment_status' : 'status';
+        
+        $update = $this->commonmodel->update_record($tableName, array('id' => $fieldId), array($columnName => $statusValue));
+        if ($update) {
+            $data["isError"] = FALSE;
+            $data["message"] = "Status changed successfully.";
+        } else {
+            $data["isError"] = TRUE;
+            $data["message"] = "Failed to change status.";
+        }
+        echo json_encode($data);
+    }
+
+    public function deleteRecord() {
+        $fieldId = $this->input->post('fieldId');
+        $tableName = $this->input->post('tableName');
+        
+        $update = $this->commonmodel->update_record($tableName, array('id' => $fieldId), array('delete_status' => 1));
+        if ($update) {
+            $data["isError"] = FALSE;
+            $data["message"] = "Record deleted successfully.";
+        } else {
+            $data["isError"] = TRUE;
+            $data["message"] = "Failed to delete record.";
+        }
+        echo json_encode($data);
+    }
+
+    // ----------------------------------------------------
+    // DEPARTMENT MODULE
+    // ----------------------------------------------------
+    public function department_list($activeLink = '')
+    {
+        $where = array('delete_status' => 0);
+        if ($activeLink == 'active') {
+            $where['status'] = 'active';
+        } elseif ($activeLink == 'inactive') {
+            $where['status'] = 'inactive';
+        }
+        $data['departmentList'] = $this->commonmodel->get_records('department', $where, 'id', 'DESC');
+        $data['activeLink'] = $activeLink;
+
+        $this->load->view('settings/header');
+        $this->load->view('department/department-list', $data);
+        $this->load->view('settings/footer');
+    }
+    
+    public function department_add()
+    {
+        $data['formTitle'] = "Add Department";
+        $data['token'] = md5(uniqid(rand(), true));
+        $data['departmentId'] = "";
+        $data['departmentName'] = "";
+        $data['status'] = "active";
+
+        $this->load->view('settings/header');
+        $this->load->view('department/department-form', $data);
+        $this->load->view('settings/footer');
+    }
+
+    public function department_edit($id)
+    {
+        $dept = $this->commonmodel->get_single_record('department', array('id' => $id, 'delete_status' => 0));
+        if (!$dept) {
+            redirect(base_url() . 'department-list');
+        }
+        $data['formTitle'] = "Edit Department";
+        $data['token'] = md5(uniqid(rand(), true));
+        $data['departmentId'] = $dept->id;
+        $data['departmentName'] = $dept->department_name;
+        $data['status'] = $dept->status;
+
+        $this->load->view('settings/header');
+        $this->load->view('department/department-form', $data);
+        $this->load->view('settings/footer');
+    }
+
+    public function departmentFormSave()
+    {
+        $department_id = $this->input->post('department_id');
+        $department_name = $this->input->post('department_name');
+        $status = $this->input->post('status');
+
+        $saveData = array(
+            'department_name' => $department_name,
+            'status' => $status,
+            'created_by' => $this->session->userdata('userid') ? $this->session->userdata('userid') : 1
+        );
+
+        if (!empty($department_id)) {
+            $res = $this->commonmodel->update_record('department', array('id' => $department_id), $saveData);
+            $msg = "Department updated successfully.";
+        } else {
+            $res = $this->commonmodel->insert_record('department', $saveData);
+            $msg = "Department added successfully.";
+        }
+
+        if ($res) {
+            $data["isError"] = FALSE;
+            $data["message"] = $msg;
+        } else {
+            $data["isError"] = TRUE;
+            $data["message"] = "Failed to save department.";
+        }
+        echo json_encode($data);
+    }
+
+    public function getDepartmentDetail()
+    {
+        $id = $this->input->post('departmentId');
+        $dept = $this->commonmodel->get_single_record('department', array('id' => $id));
+        if ($dept) {
+            $creator = $this->commonmodel->get_single_record('users', array('id' => $dept->created_by));
+            echo json_encode(array(
+                'departmentName' => $dept->department_name,
+                'status' => ucfirst($dept->status),
+                'createdBy' => $creator ? $creator->name : 'Admin',
+                'createdAt' => date('d-M-Y H:i A', strtotime($dept->created_at))
+            ));
+        } else {
+            echo json_encode(array());
+        }
+    }
+
+    // ----------------------------------------------------
+    // COURSE MODULE
+    // ----------------------------------------------------
+    public function course_list($activeLink = '')
+    {
+        $this->db->select('c.*, d.department_name');
+        $this->db->from('course c');
+        $this->db->join('department d', 'd.id = c.department_id');
+        $this->db->where('c.delete_status', 0);
+        if ($activeLink == 'active') {
+            $this->db->where('c.status', 'active');
+        } elseif ($activeLink == 'inactive') {
+            $this->db->where('c.status', 'inactive');
+        }
+        $this->db->order_by('c.id', 'DESC');
+        $data['courseList'] = $this->db->get()->result();
+        $data['activeLink'] = $activeLink;
+
+        $this->load->view('settings/header');
+        $this->load->view('course/course-list', $data);
+        $this->load->view('settings/footer');
+    }
+
+    public function course_add()
+    {
+        $data['formTitle'] = "Add Course";
+        $data['token'] = md5(uniqid(rand(), true));
+        $data['courseId'] = "";
+        $data['departmentId'] = "";
+        $data['courseName'] = "";
+        $data['description'] = "";
+        $data['amountUsd'] = "";
+        $data['status'] = "active";
+        $data['departments'] = $this->commonmodel->get_records('department', array('delete_status' => 0, 'status' => 'active'), 'department_name', 'ASC');
+
+        $this->load->view('settings/header');
+        $this->load->view('course/course-form', $data);
+        $this->load->view('settings/footer');
+    }
+
+    public function course_edit($id)
+    {
+        $course = $this->commonmodel->get_single_record('course', array('id' => $id, 'delete_status' => 0));
+        if (!$course) {
+            redirect(base_url() . 'course-list');
+        }
+        $data['formTitle'] = "Edit Course";
+        $data['token'] = md5(uniqid(rand(), true));
+        $data['courseId'] = $course->id;
+        $data['departmentId'] = $course->department_id;
+        $data['courseName'] = $course->course_name;
+        $data['description'] = $course->description;
+        $data['amountUsd'] = $course->amount_usd;
+        $data['status'] = $course->status;
+        $data['departments'] = $this->commonmodel->get_records('department', array('delete_status' => 0, 'status' => 'active'), 'department_name', 'ASC');
+
+        $this->load->view('settings/header');
+        $this->load->view('course/course-form', $data);
+        $this->load->view('settings/footer');
+    }
+
+    public function courseFormSave()
+    {
+        $course_id = $this->input->post('course_id');
+        $department_id = $this->input->post('department_id');
+        $course_name = $this->input->post('course_name');
+        $description = $this->input->post('description');
+        $amount_usd = $this->input->post('amount_usd');
+        $status = $this->input->post('status');
+
+        $saveData = array(
+            'department_id' => $department_id,
+            'course_name' => $course_name,
+            'description' => $description,
+            'amount_usd' => $amount_usd,
+            'status' => $status,
+            'created_by' => $this->session->userdata('userid') ? $this->session->userdata('userid') : 1
+        );
+
+        if (!empty($course_id)) {
+            $res = $this->commonmodel->update_record('course', array('id' => $course_id), $saveData);
+            $msg = "Course updated successfully.";
+        } else {
+            $res = $this->commonmodel->insert_record('course', $saveData);
+            $msg = "Course added successfully.";
+        }
+
+        if ($res) {
+            $data["isError"] = FALSE;
+            $data["message"] = $msg;
+        } else {
+            $data["isError"] = TRUE;
+            $data["message"] = "Failed to save course.";
+        }
+        echo json_encode($data);
+    }
+
+    public function getCourseDetail()
+    {
+        $id = $this->input->post('courseId');
+        $this->db->select('c.*, d.department_name');
+        $this->db->from('course c');
+        $this->db->join('department d', 'd.id = c.department_id');
+        $this->db->where('c.id', $id);
+        $course = $this->db->get()->row();
+
+        if ($course) {
+            $creator = $this->commonmodel->get_single_record('users', array('id' => $course->created_by));
+            echo json_encode(array(
+                'courseName' => $course->course_name,
+                'departmentName' => $course->department_name,
+                'description' => $course->description ?? 'No description provided.',
+                'amountUsd' => '$' . number_format($course->amount_usd, 2),
+                'status' => ucfirst($course->status),
+                'createdBy' => $creator ? $creator->name : 'Admin',
+                'createdAt' => date('d-M-Y H:i A', strtotime($course->created_at))
+            ));
+        } else {
+            echo json_encode(array());
+        }
+    }
+
+    // ----------------------------------------------------
+    // LEARNER MODULE
+    // ----------------------------------------------------
+    public function learner_list($activeLink = '')
+    {
+        $where = array('delete_status' => 0);
+        if ($activeLink == 'active') {
+            $where['status'] = 'active';
+        } elseif ($activeLink == 'inactive') {
+            $where['status'] = 'inactive';
+        }
+        $data['learnerList'] = $this->commonmodel->get_records('learner', $where, 'id', 'DESC');
+        $data['activeLink'] = $activeLink;
+
+        $this->load->view('settings/header');
+        $this->load->view('learner/learner-list', $data);
+        $this->load->view('settings/footer');
+    }
+
+    public function learner_add()
+    {
+        $data['formTitle'] = "Add Learner";
+        $data['token'] = md5(uniqid(rand(), true));
+        $data['learnerId'] = "";
+        $data['name'] = "";
+        $data['email'] = "";
+        $data['phoneNumber'] = "";
+        $data['address'] = "";
+        $data['country'] = "";
+        $data['status'] = "active";
+
+        $this->load->view('settings/header');
+        $this->load->view('learner/learner-form', $data);
+        $this->load->view('settings/footer');
+    }
+
+    public function learner_edit($id)
+    {
+        $learner = $this->commonmodel->get_single_record('learner', array('id' => $id, 'delete_status' => 0));
+        if (!$learner) {
+            redirect(base_url() . 'learner-list');
+        }
+        $data['formTitle'] = "Edit Learner";
+        $data['token'] = md5(uniqid(rand(), true));
+        $data['learnerId'] = $learner->id;
+        $data['name'] = $learner->name;
+        $data['email'] = $learner->email;
+        $data['phoneNumber'] = $learner->phone_number;
+        $data['address'] = $learner->address;
+        $data['country'] = $learner->country;
+        $data['status'] = $learner->status;
+
+        $this->load->view('settings/header');
+        $this->load->view('learner/learner-form', $data);
+        $this->load->view('settings/footer');
+    }
+
+    public function learnerFormSave()
+    {
+        $learner_id = $this->input->post('learner_id');
+        $name = $this->input->post('name');
+        $email = $this->input->post('email');
+        $phone_number = $this->input->post('phone_number');
+        $address = $this->input->post('address');
+        $country = $this->input->post('country');
+        $status = $this->input->post('status');
+
+        $saveData = array(
+            'name' => $name,
+            'email' => $email,
+            'phone_number' => $phone_number,
+            'address' => $address,
+            'country' => $country,
+            'status' => $status,
+            'created_by' => $this->session->userdata('userid') ? $this->session->userdata('userid') : 1
+        );
+
+        if (!empty($learner_id)) {
+            $res = $this->commonmodel->update_record('learner', array('id' => $learner_id), $saveData);
+            $msg = "Learner updated successfully.";
+        } else {
+            $res = $this->commonmodel->insert_record('learner', $saveData);
+            $msg = "Learner added successfully.";
+        }
+
+        if ($res) {
+            $data["isError"] = FALSE;
+            $data["message"] = $msg;
+        } else {
+            $data["isError"] = TRUE;
+            $data["message"] = "Failed to save learner.";
+        }
+        echo json_encode($data);
+    }
+
+    public function getLearnerDetail()
+    {
+        $id = $this->input->post('learnerId');
+        $learner = $this->commonmodel->get_single_record('learner', array('id' => $id));
+        if ($learner) {
+            $creator = $this->commonmodel->get_single_record('users', array('id' => $learner->created_by));
+            echo json_encode(array(
+                'name' => $learner->name,
+                'email' => $learner->email,
+                'phone' => $learner->phone_number,
+                'address' => $learner->address,
+                'country' => $learner->country,
+                'status' => ucfirst($learner->status),
+                'createdBy' => $creator ? $creator->name : 'Admin',
+                'createdAt' => date('d-M-Y H:i A', strtotime($learner->created_at))
+            ));
+        } else {
+            echo json_encode(array());
+        }
+    }
+
+    // Comprehensive Learner Details Page (Profile, Courses, Payments, Attendance)
+    public function learner_details($id)
+    {
+        $learner = $this->commonmodel->get_single_record('learner', array('id' => $id, 'delete_status' => 0));
+        if (!$learner) {
+            redirect(base_url() . 'learner-list');
+        }
+        $data['learner'] = $learner;
+
+        // Fetch Enrolled Courses
+        $this->db->select('lc.*, c.course_name, d.department_name');
+        $this->db->from('learner_course lc');
+        $this->db->join('course c', 'c.id = lc.course_id');
+        $this->db->join('department d', 'd.id = lc.category_id');
+        $this->db->where(array('lc.learner_id' => $id, 'lc.delete_status' => 0));
+        $data['enrolledCourses'] = $this->db->get()->result();
+
+        // Fetch Payments
+        $this->db->select('p.*, c.course_name');
+        $this->db->from('payment p');
+        $this->db->join('course c', 'c.id = p.course_id');
+        $this->db->where(array('p.learner_id' => $id, 'p.delete_status' => 0));
+        $data['payments'] = $this->db->get()->result();
+
+        // Fetch Attendance Log
+        $this->db->select('a.*, c.course_name');
+        $this->db->from('attendance a');
+        $this->db->join('course c', 'c.id = a.course_id');
+        $this->db->where(array('a.learner_id' => $id, 'a.delete_status' => 0));
+        $this->db->order_by('a.attendance_date', 'DESC');
+        $data['attendance'] = $this->db->get()->result();
+
+        // Calculate attendance stats (Total classes marked, presents, percentage)
+        $total_classes = count($data['attendance']);
+        $presents = 0;
+        foreach ($data['attendance'] as $att) {
+            if ($att->attendance_status == 'Present') {
+                $presents++;
+            }
+        }
+        $data['attendance_percentage'] = $total_classes > 0 ? round(($presents / $total_classes) * 100, 2) : 0;
+        $data['total_classes'] = $total_classes;
+        $data['present_classes'] = $presents;
+
+        $this->load->view('settings/header');
+        $this->load->view('learner/learner-details', $data);
+        $this->load->view('settings/footer');
+    }
+
+    // ----------------------------------------------------
+    // LEARNER COURSE MODULE (ENROLMENT)
+    // ----------------------------------------------------
+    public function learner_course_list($activeLink = '')
+    {
+        $this->db->select('lc.*, l.name as learner_name, c.course_name, d.department_name');
+        $this->db->from('learner_course lc');
+        $this->db->join('learner l', 'l.id = lc.learner_id');
+        $this->db->join('course c', 'c.id = lc.course_id');
+        $this->db->join('department d', 'd.id = lc.category_id');
+        $this->db->where('lc.delete_status', 0);
+        if ($activeLink == 'active') {
+            $this->db->where('lc.status', 'active');
+        } elseif ($activeLink == 'inactive') {
+            $this->db->where('lc.status', 'inactive');
+        }
+        $this->db->order_by('lc.id', 'DESC');
+        $data['learnerCourseList'] = $this->db->get()->result();
+        $data['activeLink'] = $activeLink;
+
+        $this->load->view('settings/header');
+        $this->load->view('learner_course/learner-course-list', $data);
+        $this->load->view('settings/footer');
+    }
+
+    public function learner_course_add()
+    {
+        $data['formTitle'] = "Enroll Learner in Course";
+        $data['token'] = md5(uniqid(rand(), true));
+        $data['lcId'] = "";
+        $data['learnerId'] = $this->input->get('learner_id') ?? "";
+        $data['categoryId'] = "";
+        $data['courseId'] = "";
+        $data['amountUsd'] = "";
+        $data['preferCurrency'] = "USD";
+        $data['currencyValue'] = "1.0000";
+        $data['classesType'] = "weekly";
+        $data['classesCount'] = "";
+        $data['status'] = "active";
+
+        $data['learners'] = $this->commonmodel->get_records('learner', array('delete_status' => 0, 'status' => 'active'), 'name', 'ASC');
+        $data['categories'] = $this->commonmodel->get_records('department', array('delete_status' => 0, 'status' => 'active'), 'department_name', 'ASC');
+        $data['courses'] = array(); // dynamically populated on category selection
+
+        $this->load->view('settings/header');
+        $this->load->view('learner_course/learner-course-form', $data);
+        $this->load->view('settings/footer');
+    }
+
+    public function learner_course_edit($id)
+    {
+        $lc = $this->commonmodel->get_single_record('learner_course', array('id' => $id, 'delete_status' => 0));
+        if (!$lc) {
+            redirect(base_url() . 'learner-course-list');
+        }
+        $data['formTitle'] = "Edit Enrollment Details";
+        $data['token'] = md5(uniqid(rand(), true));
+        $data['lcId'] = $lc->id;
+        $data['learnerId'] = $lc->learner_id;
+        $data['categoryId'] = $lc->category_id;
+        $data['courseId'] = $lc->course_id;
+        $data['amountUsd'] = $lc->amount_usd;
+        $data['preferCurrency'] = $lc->prefer_currency;
+        $data['currencyValue'] = $lc->currency_value;
+        $data['classesType'] = $lc->classes_type;
+        $data['classesCount'] = $lc->classes_count;
+        $data['status'] = $lc->status;
+
+        $data['learners'] = $this->commonmodel->get_records('learner', array('delete_status' => 0, 'status' => 'active'), 'name', 'ASC');
+        $data['categories'] = $this->commonmodel->get_records('department', array('delete_status' => 0, 'status' => 'active'), 'department_name', 'ASC');
+        $data['courses'] = $this->commonmodel->get_records('course', array('department_id' => $lc->category_id, 'delete_status' => 0), 'course_name', 'ASC');
+
+        $this->load->view('settings/header');
+        $this->load->view('learner_course/learner-course-form', $data);
+        $this->load->view('settings/footer');
+    }
+
+    public function learner_courseFormSave()
+    {
+        $lc_id = $this->input->post('lc_id');
+        $learner_id = $this->input->post('learner_id');
+        $category_id = $this->input->post('category_id');
+        $course_id = $this->input->post('course_id');
+        $amount_usd = $this->input->post('amount_usd');
+        $prefer_currency = $this->input->post('prefer_currency');
+        $currency_value = $this->input->post('currency_value');
+        $classes_type = $this->input->post('classes_type');
+        $classes_count = $this->input->post('classes_count');
+        $status = $this->input->post('status');
+
+        $saveData = array(
+            'learner_id' => $learner_id,
+            'category_id' => $category_id,
+            'course_id' => $course_id,
+            'amount_usd' => $amount_usd,
+            'prefer_currency' => $prefer_currency,
+            'currency_value' => $currency_value,
+            'classes_type' => $classes_type,
+            'classes_count' => $classes_count,
+            'status' => $status,
+            'created_by' => $this->session->userdata('userid') ? $this->session->userdata('userid') : 1
+        );
+
+        if (!empty($lc_id)) {
+            $res = $this->commonmodel->update_record('learner_course', array('id' => $lc_id), $saveData);
+            $msg = "Enrollment updated successfully.";
+        } else {
+            $res = $this->commonmodel->insert_record('learner_course', $saveData);
+            $msg = "Learner enrolled in course successfully.";
+        }
+
+        if ($res) {
+            $data["isError"] = FALSE;
+            $data["message"] = $msg;
+        } else {
+            $data["isError"] = TRUE;
+            $data["message"] = "Failed to save enrollment.";
+        }
+        echo json_encode($data);
+    }
+
+    public function getLearnerCourseDetail()
+    {
+        $id = $this->input->post('lcId');
+        $this->db->select('lc.*, l.name as learner_name, c.course_name, d.department_name');
+        $this->db->from('learner_course lc');
+        $this->db->join('learner l', 'l.id = lc.learner_id');
+        $this->db->join('course c', 'c.id = lc.course_id');
+        $this->db->join('department d', 'd.id = lc.category_id');
+        $this->db->where('lc.id', $id);
+        $lc = $this->db->get()->row();
+
+        if ($lc) {
+            $creator = $this->commonmodel->get_single_record('users', array('id' => $lc->created_by));
+            
+            // Calculate Preferred Currency equivalent
+            $preferred_total = $lc->amount_usd * $lc->currency_value;
+
+            echo json_encode(array(
+                'learnerName' => $lc->learner_name,
+                'categoryName' => $lc->department_name,
+                'courseName' => $lc->course_name,
+                'amountUsd' => '$' . number_format($lc->amount_usd, 2),
+                'preferCurrency' => $lc->prefer_currency,
+                'currencyValue' => $lc->currency_value,
+                'localTotal' => $lc->prefer_currency . ' ' . number_format($preferred_total, 2),
+                'classesType' => ucfirst($lc->classes_type),
+                'classesCount' => $lc->classes_count,
+                'status' => ucfirst($lc->status),
+                'createdBy' => $creator ? $creator->name : 'Admin',
+                'createdAt' => date('d-M-Y H:i A', strtotime($lc->created_at))
+            ));
+        } else {
+            echo json_encode(array());
+        }
+    }
+
+    // AJAX Cascades
+    public function get_courses_by_dept() {
+        $dept_id = $this->input->post('department_id');
+        $courses = $this->commonmodel->get_records('course', array('department_id' => $dept_id, 'delete_status' => 0, 'status' => 'active'), 'course_name', 'ASC');
+        echo json_encode($courses);
+    }
+
+    public function get_course_price() {
+        $course_id = $this->input->post('course_id');
+        $course = $this->commonmodel->get_single_record('course', array('id' => $course_id));
+        if ($course) {
+            echo json_encode(array('amount_usd' => $course->amount_usd));
+        } else {
+            echo json_encode(array('amount_usd' => 0));
+        }
+    }
+
+    // ----------------------------------------------------
+    // PAYMENT MODULE
+    // ----------------------------------------------------
+    public function payment_list($activeLink = '')
+    {
+        $this->db->select('p.*, l.name as learner_name, c.course_name');
+        $this->db->from('payment p');
+        $this->db->join('learner l', 'l.id = p.learner_id');
+        $this->db->join('course c', 'c.id = p.course_id');
+        $this->db->where('p.delete_status', 0);
+        if ($activeLink == 'paid') {
+            $this->db->where('p.payment_status', 'paid');
+        } elseif ($activeLink == 'pending') {
+            $this->db->where('p.payment_status', 'pending');
+        }
+        $this->db->order_by('p.id', 'DESC');
+        $data['paymentList'] = $this->db->get()->result();
+        $data['activeLink'] = $activeLink;
+
+        $this->load->view('settings/header');
+        $this->load->view('payment/payment-list', $data);
+        $this->load->view('settings/footer');
+    }
+
+    public function payment_add()
+    {
+        $data['formTitle'] = "Add Payment";
+        $data['token'] = md5(uniqid(rand(), true));
+        $data['paymentId'] = "";
+        $data['learnerId'] = $this->input->get('learner_id') ?? "";
+        $data['courseId'] = "";
+        $data['amountLocal'] = "";
+        $data['amountUsd'] = "";
+        $data['paymentDate'] = date('Y-m-d');
+        $data['paymentMethod'] = "Cash";
+        $data['txnId'] = "";
+        $data['paymentReference'] = "";
+        $data['paymentStatus'] = "paid";
+
+        $data['learners'] = $this->commonmodel->get_records('learner', array('delete_status' => 0, 'status' => 'active'), 'name', 'ASC');
+        $data['courses'] = array();
+
+        $this->load->view('settings/header');
+        $this->load->view('payment/payment-form', $data);
+        $this->load->view('settings/footer');
+    }
+
+    public function payment_edit($id)
+    {
+        $pay = $this->commonmodel->get_single_record('payment', array('id' => $id, 'delete_status' => 0));
+        if (!$pay) {
+            redirect(base_url() . 'payment-list');
+        }
+        $data['formTitle'] = "Edit Payment Details";
+        $data['token'] = md5(uniqid(rand(), true));
+        $data['paymentId'] = $pay->id;
+        $data['learnerId'] = $pay->learner_id;
+        $data['courseId'] = $pay->course_id;
+        $data['amountLocal'] = $pay->amount_local;
+        $data['amountUsd'] = $pay->amount_usd;
+        $data['paymentDate'] = $pay->payment_date;
+        $data['paymentMethod'] = $pay->payment_method;
+        $data['txnId'] = $pay->payment_id;
+        $data['paymentReference'] = $pay->payment_reference;
+        $data['paymentStatus'] = $pay->payment_status;
+
+        $data['learners'] = $this->commonmodel->get_records('learner', array('delete_status' => 0, 'status' => 'active'), 'name', 'ASC');
+        
+        // Fetch learner enrolled courses
+        $this->db->select('lc.course_id, c.course_name');
+        $this->db->from('learner_course lc');
+        $this->db->join('course c', 'c.id = lc.course_id');
+        $this->db->where(array('lc.learner_id' => $pay->learner_id, 'lc.delete_status' => 0));
+        $data['courses'] = $this->db->get()->result();
+
+        $this->load->view('settings/header');
+        $this->load->view('payment/payment-form', $data);
+        $this->load->view('settings/footer');
+    }
+
+    public function paymentFormSave()
+    {
+        $payment_id_db = $this->input->post('payment_id_db');
+        $learner_id = $this->input->post('learner_id');
+        $course_id = $this->input->post('course_id');
+        $amount_local = $this->input->post('amount_local');
+        $amount_usd = $this->input->post('amount_usd');
+        $payment_date = $this->input->post('payment_date');
+        $payment_method = $this->input->post('payment_method');
+        $txn_id = $this->input->post('txn_id');
+        $payment_reference = $this->input->post('payment_reference');
+        $payment_status = $this->input->post('payment_status');
+
+        $saveData = array(
+            'learner_id' => $learner_id,
+            'course_id' => $course_id,
+            'amount_local' => $amount_local,
+            'amount_usd' => $amount_usd,
+            'payment_date' => $payment_date,
+            'payment_method' => $payment_method,
+            'payment_id' => $txn_id,
+            'payment_reference' => $payment_reference,
+            'payment_status' => $payment_status,
+            'created_by' => $this->session->userdata('userid') ? $this->session->userdata('userid') : 1
+        );
+
+        if (!empty($payment_id_db)) {
+            $res = $this->commonmodel->update_record('payment', array('id' => $payment_id_db), $saveData);
+            $msg = "Payment details updated successfully.";
+        } else {
+            $res = $this->commonmodel->insert_record('payment', $saveData);
+            $msg = "Payment logged successfully.";
+        }
+
+        if ($res) {
+            $data["isError"] = FALSE;
+            $data["message"] = $msg;
+        } else {
+            $data["isError"] = TRUE;
+            $data["message"] = "Failed to save payment details.";
+        }
+        echo json_encode($data);
+    }
+
+    public function getPaymentDetail()
+    {
+        $id = $this->input->post('paymentId');
+        $this->db->select('p.*, l.name as learner_name, c.course_name');
+        $this->db->from('payment p');
+        $this->db->join('learner l', 'l.id = p.learner_id');
+        $this->db->join('course c', 'c.id = p.course_id');
+        $this->db->where('p.id', $id);
+        $pay = $this->db->get()->row();
+
+        if ($pay) {
+            $creator = $this->commonmodel->get_single_record('users', array('id' => $pay->created_by));
+            echo json_encode(array(
+                'learnerName' => $pay->learner_name,
+                'courseName' => $pay->course_name,
+                'amountLocal' => number_format($pay->amount_local, 2),
+                'amountUsd' => '$' . number_format($pay->amount_usd, 2),
+                'paymentDate' => date('d-M-Y', strtotime($pay->payment_date)),
+                'paymentMethod' => $pay->payment_method,
+                'txnId' => $pay->payment_id ?? 'N/A',
+                'reference' => $pay->payment_reference ?? 'N/A',
+                'status' => ucfirst($pay->payment_status),
+                'createdBy' => $creator ? $creator->name : 'Admin',
+                'createdAt' => date('d-M-Y H:i A', strtotime($pay->created_at))
+            ));
+        } else {
+            echo json_encode(array());
+        }
+    }
+
+    public function get_learner_enrolled_courses() {
+        $learner_id = $this->input->post('learner_id');
+        
+        $this->db->select('lc.course_id, c.course_name, lc.amount_usd, lc.prefer_currency, lc.currency_value');
+        $this->db->from('learner_course lc');
+        $this->db->join('course c', 'c.id = lc.course_id');
+        $this->db->where(array('lc.learner_id' => $learner_id, 'lc.delete_status' => 0, 'lc.status' => 'active'));
+        $query = $this->db->get();
+        echo json_encode($query->result());
+    }
+
+    // ----------------------------------------------------
+    // ATTENDANCE MODULE
+    // ----------------------------------------------------
+    public function attendance_list()
+    {
+        $this->db->select('a.*, l.name as learner_name, c.course_name');
+        $this->db->from('attendance a');
+        $this->db->join('learner l', 'l.id = a.learner_id');
+        $this->db->join('course c', 'c.id = a.course_id');
+        $this->db->where('a.delete_status', 0);
+        $this->db->order_by('a.attendance_date', 'DESC');
+        $data['attendanceList'] = $this->db->get()->result();
+
+        $this->load->view('settings/header');
+        $this->load->view('attendance/attendance-list', $data);
+        $this->load->view('settings/footer');
+    }
+
+    // Page for bulk attendance taking
+    public function attendance_add()
+    {
+        $data['courses'] = $this->commonmodel->get_records('course', array('delete_status' => 0, 'status' => 'active'), 'course_name', 'ASC');
+        $data['selected_course'] = $this->input->get('course_id');
+        $data['selected_date'] = $this->input->get('attendance_date') ?? date('Y-m-d');
+        
+        $data['learners'] = array();
+        if (!empty($data['selected_course'])) {
+            // Fetch learners enrolled in course
+            $this->db->select('l.id, l.name');
+            $this->db->from('learner_course lc');
+            $this->db->join('learner l', 'l.id = lc.learner_id');
+            $this->db->where(array('lc.course_id' => $data['selected_course'], 'lc.delete_status' => 0, 'lc.status' => 'active'));
+            $data['learners'] = $this->db->get()->result();
+
+            // Fetch existing attendance for this course and date to pre-populate
+            $existing = $this->commonmodel->get_records('attendance', array(
+                'course_id' => $data['selected_course'],
+                'attendance_date' => $data['selected_date'],
+                'delete_status' => 0
+            ));
+            $data['existing_attendance'] = array();
+            foreach ($existing as $row) {
+                $data['existing_attendance'][$row->learner_id] = $row->attendance_status;
+            }
+        }
+
+        $this->load->view('settings/header');
+        $this->load->view('attendance/attendance-bulk', $data);
+        $this->load->view('settings/footer');
+    }
+
+    // Save bulk attendance
+    public function attendance_bulk_save()
+    {
+        $course_id = $this->input->post('course_id');
+        $attendance_date = $this->input->post('attendance_date');
+        $attendance_data = $this->input->post('attendance'); // Array: [learner_id => status]
+
+        if (empty($course_id) || empty($attendance_date) || empty($attendance_data)) {
+            $data["isError"] = TRUE;
+            $data["message"] = "Invalid parameters provided.";
+            echo json_encode($data);
+            return;
+        }
+
+        $creator = $this->session->userdata('userid') ? $this->session->userdata('userid') : 1;
+        $success = TRUE;
+
+        foreach ($attendance_data as $learner_id => $status) {
+            // Check if attendance already recorded
+            $existing = $this->commonmodel->get_single_record('attendance', array(
+                'learner_id' => $learner_id,
+                'course_id' => $course_id,
+                'attendance_date' => $attendance_date,
+                'delete_status' => 0
+            ));
+
+            if ($existing) {
+                // Update
+                $res = $this->commonmodel->update_record('attendance', array('id' => $existing->id), array(
+                    'attendance_status' => $status,
+                    'created_by' => $creator
+                ));
+            } else {
+                // Insert new
+                $res = $this->commonmodel->insert_record('attendance', array(
+                    'learner_id' => $learner_id,
+                    'course_id' => $course_id,
+                    'attendance_date' => $attendance_date,
+                    'attendance_status' => $status,
+                    'created_by' => $creator
+                ));
+            }
+            if (!$res) {
+                $success = FALSE;
+            }
+        }
+
+        if ($success) {
+            $data["isError"] = FALSE;
+            $data["message"] = "Attendance recorded successfully.";
+        } else {
+            $data["isError"] = TRUE;
+            $data["message"] = "Errors occurred while saving some attendance entries.";
+        }
+        echo json_encode($data);
+    }
+
+    public function getAttendanceDetail()
+    {
+        $id = $this->input->post('attendanceId');
+        
+        $this->db->select('a.*, l.name as learner_name, c.course_name');
+        $this->db->from('attendance a');
+        $this->db->join('learner l', 'l.id = a.learner_id');
+        $this->db->join('course c', 'c.id = a.course_id');
+        $this->db->where('a.id', $id);
+        $att = $this->db->get()->row();
+
+        if ($att) {
+            $creator = $this->commonmodel->get_single_record('users', array('id' => $att->created_by));
+            echo json_encode(array(
+                'learnerName' => $att->learner_name,
+                'courseName' => $att->course_name,
+                'attendanceDate' => date('d-M-Y', strtotime($att->attendance_date)),
+                'status' => $att->attendance_status,
+                'createdBy' => $creator ? $creator->name : 'Admin',
+                'createdAt' => date('d-M-Y H:i A', strtotime($att->created_at))
+            ));
+        } else {
+            echo json_encode(array());
+        }
+    }
+
+    public function change_password()
+    {
+        $userid = $this->session->userdata('userid');
+        $user = $this->commonmodel->get_single_record('users', array('id' => $userid));
+        
+        $data['loginCode'] = 'ADM-' . $user->id;
+        $data['username'] = $user->name;
+        $data['mobile'] = $user->mobile_number;
+        $data['email'] = $user->email;
+
+        $this->load->view('settings/header');
+        $this->load->view('settings/change_password', $data);
+        $this->load->view('settings/footer');
+    }
+
+    public function changePassword()
+    {
+        $old_password = $this->input->post('old_password');
+        $new_password = $this->input->post('new_password');
+
+        $userid = $this->session->userdata('userid');
+        $user = $this->commonmodel->get_single_record('users', array('id' => $userid));
+
+        if ($user && $user->password === md5($old_password)) {
+            $update = $this->commonmodel->update_record('users', array('id' => $userid), array('password' => md5($new_password)));
+            if ($update) {
+                $data["isError"] = FALSE;
+                $data["message"] = "Password changed successfully. Logging out...";
+            } else {
+                $data["isError"] = TRUE;
+                $data["message"] = "Failed to update password.";
+            }
+        } else {
+            $data["isError"] = TRUE;
+            $data["message"] = "Old password does not match.";
+        }
+        echo json_encode($data);
+    }
+
+    public function reports_category()
+    {
+        $query = $this->db->query("
+            SELECT 
+                d.id AS category_id, 
+                d.department_name,
+                (SELECT COUNT(c.id) FROM course c WHERE c.department_id = d.id AND c.delete_status = 0) AS course_count,
+                COALESCE(
+                    (SELECT SUM(lc.amount_usd) 
+                     FROM learner_course lc 
+                     WHERE lc.category_id = d.id AND lc.delete_status = 0), 0
+                ) AS total_amount,
+                COALESCE(
+                    (SELECT SUM(p.amount_usd) 
+                     FROM payment p 
+                     JOIN learner_course lc ON lc.learner_id = p.learner_id AND lc.course_id = p.course_id
+                     WHERE lc.category_id = d.id AND p.payment_status = 'paid' AND p.delete_status = 0 AND lc.delete_status = 0), 0
+                ) AS paid_amount,
+                COALESCE(
+                    (SELECT SUM(p.amount_usd) 
+                     FROM payment p 
+                     JOIN learner_course lc ON lc.learner_id = p.learner_id AND lc.course_id = p.course_id
+                     WHERE lc.category_id = d.id AND p.payment_status = 'pending' AND p.delete_status = 0 AND lc.delete_status = 0), 0
+                ) AS unpaid_amount
+            FROM department d
+            WHERE d.delete_status = 0
+            ORDER BY d.department_name ASC
+        ");
+
+        $fullQuery = $this->db->query("
+            SELECT 
+                l.name AS learner_name,
+                l.email AS learner_email,
+                l.phone_number AS learner_phone,
+                d.department_name AS category_name,
+                c.course_name,
+                lc.amount_usd AS total_amount,
+                COALESCE(
+                    (SELECT SUM(p.amount_usd) 
+                     FROM payment p 
+                     WHERE p.learner_id = l.id AND p.course_id = c.id AND p.payment_status = 'paid' AND p.delete_status = 0), 0
+                ) AS paid_amount,
+                COALESCE(
+                    (SELECT SUM(p.amount_usd) 
+                     FROM payment p 
+                     WHERE p.learner_id = l.id AND p.course_id = c.id AND p.payment_status = 'pending' AND p.delete_status = 0), 0
+                ) AS unpaid_amount,
+                lc.classes_count,
+                lc.classes_type,
+                lc.status AS enrollment_status
+            FROM learner_course lc
+            JOIN learner l ON l.id = lc.learner_id
+            JOIN course c ON c.id = lc.course_id
+            JOIN department d ON d.id = lc.category_id
+            WHERE lc.delete_status = 0
+            ORDER BY d.department_name ASC, c.course_name ASC, l.name ASC
+        ");
+        
+        $data['categories'] = $query->result();
+        $data['full_records'] = $fullQuery->result();
+        $data['activeLink'] = 'reports';
+        
+        $this->load->view('settings/header');
+        $this->load->view('reports/category-report', $data);
+        $this->load->view('settings/footer');
+    }
+
+    public function reports_course($category_id)
+    {
+        $category = $this->commonmodel->get_single_record('department', array('id' => $category_id, 'delete_status' => 0));
+        if (!$category) {
+            redirect(base_url() . 'reports-category');
+        }
+        
+        $query = $this->db->query("
+            SELECT 
+                c.id AS course_id, 
+                c.course_name,
+                (SELECT COUNT(lc.id) FROM learner_course lc WHERE lc.course_id = c.id AND lc.delete_status = 0) AS user_count,
+                COALESCE(
+                    (SELECT SUM(lc.amount_usd) 
+                     FROM learner_course lc 
+                     WHERE lc.course_id = c.id AND lc.delete_status = 0), 0
+                ) AS total_amount,
+                COALESCE(
+                    (SELECT SUM(p.amount_usd) 
+                     FROM payment p 
+                     WHERE p.course_id = c.id AND p.payment_status = 'paid' AND p.delete_status = 0), 0
+                ) AS paid_amount,
+                COALESCE(
+                    (SELECT SUM(p.amount_usd) 
+                     FROM payment p 
+                     WHERE p.course_id = c.id AND p.payment_status = 'pending' AND p.delete_status = 0), 0
+                ) AS unpaid_amount
+            FROM course c
+            WHERE c.department_id = ? AND c.delete_status = 0
+            ORDER BY c.course_name ASC
+        ", array($category_id));
+        
+        $data['category'] = $category;
+        $data['courses'] = $query->result();
+        $data['activeLink'] = 'reports';
+        
+        $this->load->view('settings/header');
+        $this->load->view('reports/course-report', $data);
+        $this->load->view('settings/footer');
+    }
+
+    public function reports_learner($course_id)
+    {
+        $course = $this->commonmodel->get_single_record('course', array('id' => $course_id, 'delete_status' => 0));
+        if (!$course) {
+            redirect(base_url() . 'reports-category');
+        }
+        
+        $query = $this->db->query("
+            SELECT 
+                l.id AS learner_id, 
+                l.name AS learner_name,
+                lc.amount_usd AS total_amount,
+                COALESCE(
+                    (SELECT SUM(p.amount_usd) 
+                     FROM payment p 
+                     WHERE p.learner_id = l.id AND p.course_id = ? AND p.payment_status = 'paid' AND p.delete_status = 0), 0
+                ) AS paid_amount,
+                COALESCE(
+                    (SELECT SUM(p.amount_usd) 
+                     FROM payment p 
+                     WHERE p.learner_id = l.id AND p.course_id = ? AND p.payment_status = 'pending' AND p.delete_status = 0), 0
+                ) AS unpaid_amount
+            FROM learner_course lc
+            JOIN learner l ON l.id = lc.learner_id
+            WHERE lc.course_id = ? AND lc.delete_status = 0
+            ORDER BY l.name ASC
+        ", array($course_id, $course_id, $course_id));
+        
+        $data['course'] = $course;
+        $data['learners'] = $query->result();
+        $data['activeLink'] = 'reports';
+        
+        $this->load->view('settings/header');
+        $this->load->view('reports/learner-report', $data);
+        $this->load->view('settings/footer');
+    }
+}
