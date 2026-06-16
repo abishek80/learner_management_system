@@ -15,10 +15,12 @@
         $menu_status = 'payment';
     } elseif (strpos($segment, 'attendance') === 0) {
         $menu_status = 'attendance';
-    } elseif (strpos($segment, 'change-password') === 0) {
-        $menu_status = 'change_password';
+    } elseif (strpos($segment, 'profile') === 0) {
+        $menu_status = 'profile';
     } elseif (strpos($segment, 'reports') === 0) {
         $menu_status = 'reports';
+    } elseif (strpos($segment, 'counselor') === 0) {
+        $menu_status = 'counselor';
     }
 ?>
 <!DOCTYPE html>
@@ -80,10 +82,10 @@
                             <div data-i18n="Dashboard">Dashboard</div>
                         </a>
                     </li>
-                    <li class="menu-item <?php echo (isset($menu_status) && $menu_status == 'learner_course') ? 'active' : ''; ?>">
-                        <a href="<?php echo base_url(); ?>learner-course-list" class="menu-link">
-                            <i class="menu-icon tf-icons bx bx-select-multiple"></i>
-                            <div data-i18n="Learner Courses">Learner Courses</div>
+                    <li class="menu-item <?php echo (isset($menu_status) && $menu_status == 'reports') ? 'active' : ''; ?>">
+                        <a href="<?php echo base_url(); ?>reports-category" class="menu-link">
+                            <i class="menu-icon tf-icons bx bx-bar-chart-alt-2"></i>
+                            <div data-i18n="Reports">Reports</div>
                         </a>
                     </li>
                     <li class="menu-item <?php echo (isset($menu_status) && $menu_status == 'payment') ? 'active' : ''; ?>">
@@ -98,10 +100,22 @@
                             <div data-i18n="Attendance">Attendance</div>
                         </a>
                     </li>
+                    <li class="menu-item <?php echo (isset($menu_status) && $menu_status == 'learner_course') ? 'active' : ''; ?>">
+                        <a href="<?php echo base_url(); ?>learner-course-list" class="menu-link">
+                            <i class="menu-icon tf-icons bx bx-select-multiple"></i>
+                            <div data-i18n="Learner Courses">Learner Courses</div>
+                        </a>
+                    </li>
                     <li class="menu-item <?php echo (isset($menu_status) && $menu_status == 'learner') ? 'active' : ''; ?>">
                         <a href="<?php echo base_url(); ?>learner-list" class="menu-link">
                             <i class="menu-icon tf-icons bx bx-user"></i>
                             <div data-i18n="Learners">Learners</div>
+                        </a>
+                    </li>
+                    <li class="menu-item <?php echo (isset($menu_status) && $menu_status == 'counselor') ? 'active' : ''; ?>">
+                        <a href="<?php echo base_url(); ?>counselor-list" class="menu-link">
+                            <i class="menu-icon tf-icons bx bx-user-voice"></i>
+                            <div data-i18n="Counselors">Counselors</div>
                         </a>
                     </li>
                     <li class="menu-item <?php echo (isset($menu_status) && $menu_status == 'course') ? 'active' : ''; ?>">
@@ -116,16 +130,10 @@
                             <div data-i18n="Departments">Departments</div>
                         </a>
                     </li>
-                    <li class="menu-item <?php echo (isset($menu_status) && $menu_status == 'reports') ? 'active' : ''; ?>">
-                        <a href="<?php echo base_url(); ?>reports-category" class="menu-link">
-                            <i class="menu-icon tf-icons bx bx-bar-chart-alt-2"></i>
-                            <div data-i18n="Reports">Reports</div>
-                        </a>
-                    </li>
-                    <li class="menu-item <?php echo (isset($menu_status) && $menu_status == 'change_password') ? 'active' : ''; ?>">
-                        <a href="<?php echo base_url() . 'change-password'; ?>" class="menu-link">
-                            <i class="menu-icon tf-icons bx bx-key"></i>
-                            <div data-i18n="Change Password">Change Password</div>
+                    <li class="menu-item <?php echo (isset($menu_status) && $menu_status == 'profile') ? 'active' : ''; ?>">
+                        <a href="<?php echo base_url() . 'profile'; ?>" class="menu-link">
+                            <i class="menu-icon tf-icons bx bx-user"></i>
+                            <div data-i18n="Profile">Profile</div>
                         </a>
                     </li>
                     <li class="menu-item">
@@ -171,9 +179,9 @@
                                         <div class="dropdown-divider"></div>
                                     </li>
                                     <li>
-                                        <a class="dropdown-item" href="<?php echo base_url(); ?>change_password">
-                                            <i class="bx bx-key me-2"></i>
-                                            <span class="align-middle">Change Password</span>
+                                        <a class="dropdown-item" href="<?php echo base_url(); ?>profile">
+                                            <i class="bx bx-user me-2"></i>
+                                            <span class="align-middle">Profile</span>
                                         </a>
                                     </li>
                                     <li>

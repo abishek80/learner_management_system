@@ -404,7 +404,7 @@ class Web extends CI_Controller {
             $creator = $this->commonmodel->get_single_record('users', array('id' => $learner->created_by));
             echo json_encode(array(
                 'name' => $learner->name,
-                'email' => $learner->email,
+                'email' => strtolower($learner->email),
                 'phone' => $learner->phone_number,
                 'address' => $learner->address,
                 'country' => $learner->country,
@@ -499,15 +499,18 @@ class Web extends CI_Controller {
         $data['learnerId'] = $this->input->get('learner_id') ?? "";
         $data['categoryId'] = "";
         $data['courseId'] = "";
+        $data['counselorId'] = "";
         $data['amountUsd'] = "";
         $data['preferCurrency'] = "USD";
         $data['currencyValue'] = "1.0000";
         $data['classesType'] = "weekly";
         $data['classesCount'] = "";
+        $data['emiCount'] = "1";
         $data['status'] = "active";
 
         $data['learners'] = $this->commonmodel->get_records('learner', array('delete_status' => 0, 'status' => 'active'), 'name', 'ASC');
         $data['categories'] = $this->commonmodel->get_records('department', array('delete_status' => 0, 'status' => 'active'), 'department_name', 'ASC');
+        $data['counselors'] = $this->commonmodel->get_records('counselor', array('delete_status' => 0, 'status' => 'active'), 'name', 'ASC');
         $data['courses'] = array(); // dynamically populated on category selection
 
         $this->load->view('settings/header');
@@ -527,15 +530,18 @@ class Web extends CI_Controller {
         $data['learnerId'] = $lc->learner_id;
         $data['categoryId'] = $lc->category_id;
         $data['courseId'] = $lc->course_id;
+        $data['counselorId'] = $lc->counselor_id;
         $data['amountUsd'] = $lc->amount_usd;
         $data['preferCurrency'] = $lc->prefer_currency;
         $data['currencyValue'] = $lc->currency_value;
         $data['classesType'] = $lc->classes_type;
         $data['classesCount'] = $lc->classes_count;
+        $data['emiCount'] = $lc->emi_count;
         $data['status'] = $lc->status;
 
         $data['learners'] = $this->commonmodel->get_records('learner', array('delete_status' => 0, 'status' => 'active'), 'name', 'ASC');
         $data['categories'] = $this->commonmodel->get_records('department', array('delete_status' => 0, 'status' => 'active'), 'department_name', 'ASC');
+        $data['counselors'] = $this->commonmodel->get_records('counselor', array('delete_status' => 0, 'status' => 'active'), 'name', 'ASC');
         $data['courses'] = $this->commonmodel->get_records('course', array('department_id' => $lc->category_id, 'delete_status' => 0), 'course_name', 'ASC');
 
         $this->load->view('settings/header');
@@ -549,22 +555,26 @@ class Web extends CI_Controller {
         $learner_id = $this->input->post('learner_id');
         $category_id = $this->input->post('category_id');
         $course_id = $this->input->post('course_id');
+        $counselor_id = $this->input->post('counselor_id');
         $amount_usd = $this->input->post('amount_usd');
         $prefer_currency = $this->input->post('prefer_currency');
         $currency_value = $this->input->post('currency_value');
         $classes_type = $this->input->post('classes_type');
         $classes_count = $this->input->post('classes_count');
+        $emi_count = $this->input->post('emi_count');
         $status = $this->input->post('status');
 
         $saveData = array(
             'learner_id' => $learner_id,
             'category_id' => $category_id,
             'course_id' => $course_id,
+            'counselor_id' => !empty($counselor_id) ? $counselor_id : NULL,
             'amount_usd' => $amount_usd,
             'prefer_currency' => $prefer_currency,
             'currency_value' => $currency_value,
             'classes_type' => $classes_type,
             'classes_count' => $classes_count,
+            'emi_count' => !empty($emi_count) ? $emi_count : 1,
             'status' => $status,
             'created_by' => $this->session->userdata('userid') ? $this->session->userdata('userid') : 1
         );
@@ -590,11 +600,12 @@ class Web extends CI_Controller {
     public function getLearnerCourseDetail()
     {
         $id = $this->input->post('lcId');
-        $this->db->select('lc.*, l.name as learner_name, c.course_name, d.department_name');
+        $this->db->select('lc.*, l.name as learner_name, c.course_name, d.department_name, co.name as counselor_name');
         $this->db->from('learner_course lc');
         $this->db->join('learner l', 'l.id = lc.learner_id');
         $this->db->join('course c', 'c.id = lc.course_id');
         $this->db->join('department d', 'd.id = lc.category_id');
+        $this->db->join('counselor co', 'co.id = lc.counselor_id', 'left');
         $this->db->where('lc.id', $id);
         $lc = $this->db->get()->row();
 
@@ -608,12 +619,14 @@ class Web extends CI_Controller {
                 'learnerName' => $lc->learner_name,
                 'categoryName' => $lc->department_name,
                 'courseName' => $lc->course_name,
+                'counselorName' => $lc->counselor_name ?? 'None',
                 'amountUsd' => '$' . number_format($lc->amount_usd, 2),
                 'preferCurrency' => $lc->prefer_currency,
                 'currencyValue' => $lc->currency_value,
                 'localTotal' => $lc->prefer_currency . ' ' . number_format($preferred_total, 2),
                 'classesType' => ucfirst($lc->classes_type),
                 'classesCount' => $lc->classes_count,
+                'emiCount' => $lc->emi_count,
                 'status' => ucfirst($lc->status),
                 'createdBy' => $creator ? $creator->name : 'Admin',
                 'createdAt' => date('d-M-Y H:i A', strtotime($lc->created_at))
@@ -939,7 +952,7 @@ class Web extends CI_Controller {
         }
     }
 
-    public function change_password()
+    public function profile()
     {
         $userid = $this->session->userdata('userid');
         $user = $this->commonmodel->get_single_record('users', array('id' => $userid));
@@ -950,7 +963,7 @@ class Web extends CI_Controller {
         $data['email'] = $user->email;
 
         $this->load->view('settings/header');
-        $this->load->view('settings/change_password', $data);
+        $this->load->view('settings/profile', $data);
         $this->load->view('settings/footer');
     }
 
@@ -1007,37 +1020,7 @@ class Web extends CI_Controller {
             ORDER BY d.department_name ASC
         ");
 
-        $fullQuery = $this->db->query("
-            SELECT 
-                l.name AS learner_name,
-                l.email AS learner_email,
-                l.phone_number AS learner_phone,
-                d.department_name AS category_name,
-                c.course_name,
-                lc.amount_usd AS total_amount,
-                COALESCE(
-                    (SELECT SUM(p.amount_usd) 
-                     FROM payment p 
-                     WHERE p.learner_id = l.id AND p.course_id = c.id AND p.payment_status = 'paid' AND p.delete_status = 0), 0
-                ) AS paid_amount,
-                COALESCE(
-                    (SELECT SUM(p.amount_usd) 
-                     FROM payment p 
-                     WHERE p.learner_id = l.id AND p.course_id = c.id AND p.payment_status = 'pending' AND p.delete_status = 0), 0
-                ) AS unpaid_amount,
-                lc.classes_count,
-                lc.classes_type,
-                lc.status AS enrollment_status
-            FROM learner_course lc
-            JOIN learner l ON l.id = lc.learner_id
-            JOIN course c ON c.id = lc.course_id
-            JOIN department d ON d.id = lc.category_id
-            WHERE lc.delete_status = 0
-            ORDER BY d.department_name ASC, c.course_name ASC, l.name ASC
-        ");
-        
         $data['categories'] = $query->result();
-        $data['full_records'] = $fullQuery->result();
         $data['activeLink'] = 'reports';
         
         $this->load->view('settings/header');
@@ -1097,6 +1080,9 @@ class Web extends CI_Controller {
             SELECT 
                 l.id AS learner_id, 
                 l.name AS learner_name,
+                l.phone_number,
+                l.email,
+                l.country,
                 lc.amount_usd AS total_amount,
                 COALESCE(
                     (SELECT SUM(p.amount_usd) 
@@ -1121,5 +1107,230 @@ class Web extends CI_Controller {
         $this->load->view('settings/header');
         $this->load->view('reports/learner-report', $data);
         $this->load->view('settings/footer');
+    }
+
+    public function reports_all($course_id = NULL)
+    {
+        $course_name = '';
+        $back_link = base_url() . 'reports-category';
+        if ($course_id !== NULL) {
+            $course = $this->commonmodel->get_single_record('course', array('id' => $course_id, 'delete_status' => 0));
+            if ($course) {
+                $course_name = $course->course_name;
+                $back_link = base_url() . 'reports-learner/' . $course_id;
+            }
+        }
+
+        $sql = "
+            SELECT 
+                lc.id AS enrollment_id,
+                l.name AS learner_name,
+                l.phone_number,
+                l.email,
+                l.country,
+                d.department_name AS category_name,
+                c.course_name,
+                co.name AS counselor_name,
+                lc.course_id,
+                lc.learner_id,
+                lc.amount_usd AS total_fees_usd,
+                lc.prefer_currency,
+                lc.currency_value,
+                (lc.amount_usd * lc.currency_value) AS total_fees_local,
+                (
+                    SELECT COALESCE(SUM(p.amount_usd), 0) 
+                    FROM payment p 
+                    WHERE p.learner_id = l.id AND p.course_id = lc.course_id AND p.payment_status = 'paid' AND p.delete_status = 0
+                ) AS paid_usd,
+                (
+                    SELECT COALESCE(SUM(p.amount_local), 0) 
+                    FROM payment p 
+                    WHERE p.learner_id = l.id AND p.course_id = lc.course_id AND p.payment_status = 'paid' AND p.delete_status = 0
+                ) AS paid_local,
+                (
+                    SELECT COALESCE(SUM(p.amount_usd), 0) 
+                    FROM payment p 
+                    WHERE p.learner_id = l.id AND p.course_id = lc.course_id AND p.payment_status = 'pending' AND p.delete_status = 0
+                ) AS pending_usd,
+                (
+                    SELECT COALESCE(SUM(p.amount_local), 0) 
+                    FROM payment p 
+                    WHERE p.learner_id = l.id AND p.course_id = lc.course_id AND p.payment_status = 'pending' AND p.delete_status = 0
+                ) AS pending_local,
+                lc.classes_count,
+                lc.emi_count,
+                lc.created_at AS enrollment_date
+            FROM learner_course lc
+            JOIN learner l ON l.id = lc.learner_id
+            JOIN course c ON c.id = lc.course_id
+            JOIN department d ON d.id = lc.category_id
+            LEFT JOIN counselor co ON co.id = lc.counselor_id
+            WHERE lc.delete_status = 0
+        ";
+
+        $params = array();
+        if ($course_id !== NULL) {
+            $sql .= " AND lc.course_id = ? ";
+            $params[] = $course_id;
+        }
+
+        $sql .= " ORDER BY lc.id ASC ";
+
+        $query = $this->db->query($sql, $params);
+        $records = $query->result();
+
+        // Calculate max EMI dynamically (at least 2 for default EMI-1 and EMI-2 columns)
+        $max_emi = 2;
+        foreach ($records as $row) {
+            if ($row->emi_count > $max_emi) {
+                $max_emi = $row->emi_count;
+            }
+        }
+
+        // For each record, let's fetch payment dates for all EMIs up to max_emi
+        foreach ($records as $row) {
+            $pm_query = $this->db->query("
+                SELECT payment_date 
+                FROM payment 
+                WHERE learner_id = ? 
+                  AND course_id = ? 
+                  AND payment_status = 'paid' 
+                  AND delete_status = 0 
+                ORDER BY payment_date ASC
+            ", array($row->learner_id, $row->course_id));
+            $payments = $pm_query->result();
+
+            $row->emi_dates = array();
+            for ($k = 1; $k <= $max_emi; $k++) {
+                if (count($payments) >= $k) {
+                    $date_val = date('m/d/Y', strtotime($payments[$k - 1]->payment_date));
+                } else {
+                    if ($k == 1) {
+                        $date_val = date('m/d/Y', strtotime($row->enrollment_date));
+                    } else {
+                        // Previous EMI date + 1 month
+                        $prev_date = $row->emi_dates[$k - 2];
+                        $date_val = date('m/d/Y', strtotime($prev_date . ' +1 month'));
+                    }
+                }
+                $row->emi_dates[] = $date_val;
+            }
+        }
+
+        $data['records'] = $records;
+        $data['max_emi'] = $max_emi;
+        $data['course_name'] = $course_name;
+        $data['back_link'] = $back_link;
+        $data['activeLink'] = 'reports';
+
+        $this->load->view('settings/header');
+        $this->load->view('reports/full-report', $data);
+        $this->load->view('settings/footer');
+    }
+
+    // ----------------------------------------------------
+    // COUNSELOR MODULE
+    // ----------------------------------------------------
+    public function counselor_list($activeLink = '')
+    {
+        $where = array('delete_status' => 0);
+        if ($activeLink == 'active') {
+            $where['status'] = 'active';
+        } elseif ($activeLink == 'inactive') {
+            $where['status'] = 'inactive';
+        }
+        $data['counselorList'] = $this->commonmodel->get_records('counselor', $where, 'id', 'DESC');
+        $data['activeLink'] = $activeLink;
+
+        $this->load->view('settings/header');
+        $this->load->view('counselor/counselor-list', $data);
+        $this->load->view('settings/footer');
+    }
+
+    public function counselor_add()
+    {
+        $data['formTitle'] = "Add Counselor";
+        $data['token'] = md5(uniqid(rand(), true));
+        $data['counselorId'] = "";
+        $data['name'] = "";
+        $data['email'] = "";
+        $data['phone_number'] = "";
+        $data['status'] = "active";
+
+        $this->load->view('settings/header');
+        $this->load->view('counselor/counselor-form', $data);
+        $this->load->view('settings/footer');
+    }
+
+    public function counselor_edit($id)
+    {
+        $counselor = $this->commonmodel->get_single_record('counselor', array('id' => $id, 'delete_status' => 0));
+        if (!$counselor) {
+            redirect(base_url() . 'counselor-list');
+        }
+        $data['formTitle'] = "Edit Counselor";
+        $data['token'] = md5(uniqid(rand(), true));
+        $data['counselorId'] = $counselor->id;
+        $data['name'] = $counselor->name;
+        $data['email'] = $counselor->email;
+        $data['phone_number'] = $counselor->phone_number;
+        $data['status'] = $counselor->status;
+
+        $this->load->view('settings/header');
+        $this->load->view('counselor/counselor-form', $data);
+        $this->load->view('settings/footer');
+    }
+
+    public function counselorFormSave()
+    {
+        $counselor_id = $this->input->post('counselor_id');
+        $name = $this->input->post('name');
+        $email = $this->input->post('email');
+        $phone_number = $this->input->post('phone_number');
+        $status = $this->input->post('status');
+
+        $saveData = array(
+            'name' => $name,
+            'email' => $email,
+            'phone_number' => $phone_number,
+            'status' => $status,
+            'created_by' => $this->session->userdata('userid') ? $this->session->userdata('userid') : 1
+        );
+
+        if (!empty($counselor_id)) {
+            $res = $this->commonmodel->update_record('counselor', array('id' => $counselor_id), $saveData);
+            $msg = "Counselor updated successfully.";
+        } else {
+            $res = $this->commonmodel->insert_record('counselor', $saveData);
+            $msg = "Counselor added successfully.";
+        }
+
+        if ($res) {
+            $data["isError"] = FALSE;
+            $data["message"] = $msg;
+        } else {
+            $data["isError"] = TRUE;
+            $data["message"] = "Failed to save counselor.";
+        }
+        echo json_encode($data);
+    }
+
+    public function getCounselorDetail()
+    {
+        $id = $this->input->post('counselorId');
+        $counselor = $this->commonmodel->get_single_record('counselor', array('id' => $id));
+        if ($counselor) {
+            $creator = $this->commonmodel->get_single_record('users', array('id' => $counselor->created_by));
+            echo json_encode(array(
+                'name' => $counselor->name,
+                'email' => strtolower($counselor->email),
+                'phone_number' => $counselor->phone_number,
+                'status' => ucfirst($counselor->status),
+                'createdBy' => $creator ? $creator->name : 'Admin',
+                'createdAt' => date('d-M-Y H:i A', strtotime($counselor->created_at))
+            ));
+        } else {
+            echo json_encode(array());
+        }
     }
 }

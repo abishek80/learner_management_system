@@ -46,19 +46,30 @@
                     </select>
                 </div>
 
+                <!-- Select Counselor -->
+                <div class="col-lg-4 col-md-6 col-sm-12">
+                    <label class="w-100 fw-bold text-black mb-2 fs-14px">Select Counselor <span class="text-danger">*</span></label>
+                    <select name="counselor_id" id="counselor_id" class="form-select select2" data-placeholder="Select Counselor">
+                        <option value="">Select Counselor</option>
+                        <?php foreach($counselors as $co) { ?>
+                            <option value="<?php echo $co->id; ?>" <?php echo ($co->id == $counselorId) ? 'selected' : ''; ?>><?php echo $co->name; ?></option>
+                        <?php } ?>
+                    </select>
+                </div>
+
                 <!-- Amount (USD) -->
-                <div class="col-lg-6 col-md-6 col-sm-12">
+                <div class="col-lg-4 col-md-6 col-sm-12">
                     <label class="w-100 fw-bold text-black mb-2 fs-14px">Amount (USD) <span class="text-danger">*</span></label>
                     <input name="amount_usd" id="amount_usd" type="text" class="form-control decimal" placeholder="Course price in USD" value="<?php echo $amountUsd; ?>">
                 </div>
 
                 <!-- Prefer Currency -->
-                <div class="col-lg-6 col-md-6 col-sm-12">
+                <div class="col-lg-4 col-md-6 col-sm-12">
                     <label class="w-100 fw-bold text-black mb-2 fs-14px">Prefer Currency <span class="text-danger">*</span></label>
                     <input name="prefer_currency" id="prefer_currency" type="text" class="form-control text-only" placeholder="e.g. INR, GBP, EUR" value="<?php echo $preferCurrency; ?>">
                 </div>
 
-                <!-- Classes Type (weekly / monthly) -->
+                <!-- Classes Schedule Type (weekly / monthly) -->
                 <div class="col-lg-4 col-md-6 col-sm-12">
                     <label class="w-100 fw-bold text-black mb-2 fs-14px">Classes Schedule Type <span class="text-danger">*</span></label>
                     <select name="classes_type" id="classes_type" class="form-select">
@@ -71,6 +82,12 @@
                 <div class="col-lg-4 col-md-6 col-sm-12">
                     <label class="w-100 fw-bold text-black mb-2 fs-14px">Classes Count <span class="text-danger">*</span></label>
                     <input name="classes_count" id="classes_count" type="text" class="form-control number-only" placeholder="Number of classes" value="<?php echo $classesCount; ?>">
+                </div>
+
+                <!-- EMI Count -->
+                <div class="col-lg-4 col-md-6 col-sm-12">
+                    <label class="w-100 fw-bold text-black mb-2 fs-14px">EMI Count <span class="text-danger">*</span></label>
+                    <input name="emi_count" id="emi_count" type="text" class="form-control number-only" placeholder="Number of EMIs" value="<?php echo $emiCount; ?>">
                 </div>
 
                 <!-- Status -->
@@ -136,20 +153,24 @@
             learner_id: { required: true },
             category_id: { required: true },
             course_id: { required: true },
+            counselor_id: { required: true },
             amount_usd: { required: true, number: true },
             prefer_currency: { required: true },
             classes_type: { required: true },
             classes_count: { required: true, digits: true },
+            emi_count: { required: true, digits: true },
             status: { required: true }
         },
         messages: {
             learner_id: "Please select learner",
             category_id: "Please select category",
             course_id: "Please select course",
+            counselor_id: "Please select counselor",
             amount_usd: "Please enter USD amount",
             prefer_currency: "Please enter currency code",
             classes_type: "Please select schedule type",
             classes_count: "Please enter number of classes",
+            emi_count: "Please enter number of EMIs",
             status: "Please select status"
         },
         submitHandler: function (form) {

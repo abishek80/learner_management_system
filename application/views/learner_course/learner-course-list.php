@@ -113,6 +113,14 @@
                         <div id="lcClassesCount" class="text-black"></div>
                     </div>
                     <div class="col-6">
+                        <label class="w-100 fw-bold text-black mb-1">Counselor</label>
+                        <div id="lcCounselorName" class="text-black"></div>
+                    </div>
+                    <div class="col-6">
+                        <label class="w-100 fw-bold text-black mb-1">EMI Count</label>
+                        <div id="lcEmiCount" class="text-black"></div>
+                    </div>
+                    <div class="col-6">
                         <label class="w-100 fw-bold text-black mb-1">Status</label>
                         <div id="status" class="text-capitalize text-black"></div>
                     </div>
@@ -152,6 +160,8 @@
                 $('#lcLocalTotal').html(data.localTotal);
                 $('#lcClassesSchedule').html(data.classesType);
                 $('#lcClassesCount').html(data.classesCount);
+                $('#lcCounselorName').html(data.counselorName);
+                $('#lcEmiCount').html(data.emiCount);
                 $('#status').html(data.status);
                 $('#createdBy').html(data.createdBy);
                 $('#createdAt').html(data.createdAt);

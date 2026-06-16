@@ -27,7 +27,7 @@
                                 <i class="bx bx-envelope text-primary me-3 fs-5"></i>
                                 <div>
                                     <span class="fw-bold text-black d-block fs-13px">Email</span>
-                                    <a href="mailto:<?php echo $learner->email; ?>"><?php echo $learner->email; ?></a>
+                                    <a href="mailto:<?php echo htmlspecialchars(strtolower($learner->email)); ?>"><?php echo htmlspecialchars(strtolower($learner->email)); ?></a>
                                 </div>
                             </li>
                             <li class="col-lg-3 col-md-4 d-flex align-items-center">

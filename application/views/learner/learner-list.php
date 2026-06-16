@@ -33,7 +33,7 @@
                             <td class="text-capitalize fw-semibold text-dark">
                                 <a href="<?php echo base_url() . 'learner-details/' . $row->id; ?>" class="text-dark hover-primary"><?php echo $row->name; ?></a>
                             </td>
-                            <td><a href="mailto:<?php echo $row->email; ?>"><?php echo $row->email; ?></a></td>
+                            <td><a href="mailto:<?php echo htmlspecialchars(strtolower($row->email)); ?>"><?php echo htmlspecialchars(strtolower($row->email)); ?></a></td>
                             <td><a href="tel:<?php echo $row->phone_number; ?>"><?php echo $row->phone_number; ?></a></td>
                             <td class="text-capitalize"><?php echo $row->country; ?></td>
                             <td>

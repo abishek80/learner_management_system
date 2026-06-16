@@ -13,6 +13,8 @@
                 <div class="d-flex gap-2">
                     <button onclick="exportReportToExcel('learner_report_table', 'Learners_Financial_Report_<?php echo str_replace(' ', '_', $course->course_name); ?>')" class="btn btn-outline-success btn-sm px-3 rounded"><i class="bx bx-file me-1"></i> Export Excel</button>
                     <button onclick="exportReportToPDF('report_content_card', 'Learners_Financial_Report_<?php echo str_replace(' ', '_', $course->course_name); ?>.pdf')" class="btn btn-outline-danger btn-sm px-3 rounded"><i class="bx bx-pdf-document me-1"></i> Export PDF</button>
+                    
+                    <a href="<?php echo base_url(); ?>reports-all/<?php echo $course->id; ?>" target="_blank" class="btn btn-success btn-sm px-3 rounded text-white fw-bold"><i class="bx bx-bar-chart-square me-1"></i> View & Export Full Report</a>
                 </div>
             </div>
             <div class="table-responsive">
@@ -21,6 +23,9 @@
                         <tr>
                             <th class="w-min-40">S. No</th>
                             <th>Learner Name</th>
+                            <th>Phone No</th>
+                            <th>Email ID</th>
+                            <th>Location</th>
                             <th>Total Amount (USD)</th>
                             <th>Paid Amount (USD)</th>
                             <th>Unpaid (Pending) (USD)</th>
@@ -36,7 +41,10 @@
                         ?>
                         <tr>
                             <td><?php echo $i++; ?></td>
-                            <td class="text-capitalize fw-semibold text-dark"><?php echo $row->learner_name; ?></td>
+                            <td class="text-capitalize fw-semibold text-dark"><?php echo htmlspecialchars($row->learner_name); ?></td>
+                            <td><?php echo htmlspecialchars($row->phone_number); ?></td>
+                            <td><?php echo htmlspecialchars(strtolower($row->email)); ?></td>
+                            <td class="text-capitalize"><?php echo htmlspecialchars($row->country); ?></td>
                             <td class="fw-semibold text-dark">$<?php echo number_format($row->total_amount, 2); ?></td>
                             <td class="fw-bold text-success">$<?php echo number_format($row->paid_amount, 2); ?></td>
                             <td class="fw-semibold text-warning">$<?php echo number_format($row->unpaid_amount, 2); ?></td>
