@@ -61,38 +61,40 @@
     
     <div class="mt-3 card p-3">
         <div class="d-flex justify-content-between align-items-center border-bottom mb-3 pb-3 flex-wrap gap-3">
-            <h4 class="fw-bold mb-0 text-black text-capitalize">Recent Attendance Entries</h4>
-            <div class="d-flex gap-3">
-                <a href="<?php echo base_url(); ?>attendance-add" class="btn btn-primary px-4 py-2 rounded text-white">Mark Attendance (Bulk)</a>
-            </div>
+            <h4 class="fw-bold mb-0 text-black text-capitalize">Overall Course Detail Report</h4>
         </div>
         <div class="table-responsive">
-            <table class="zero_config table table-striped table-bordered">
+            <table class="zero_config table table-striped table-bordered" id="category_report_table">
                 <thead>
                     <tr>
-                        <th style="width: 60px;">S. No</th>
-                        <th>Learner Name</th>
-                        <th>Course</th>
-                        <th>Attendance Date</th>
-                        <th>Status</th>
+                        <th class="w-min-40">S. No</th>
+                        <th>Category / Department Name</th>
+                        <th class="text-center">Courses Count</th>
+                        <th>Overall Amount (USD)</th>
+                        <th>Paid Amount (USD)</th>
+                        <th>Unpaid (Pending) (USD)</th>
+                        <th>Balance (USD)</th>
+                        <th class="text-center w-min-100">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <?php 
+                    <?php
                         $i = 1;
-                        foreach($recent_attendance as $row) { 
+                        foreach ($categories as $row) {
+                            $balance = $row->total_amount - $row->paid_amount;
                     ?>
                     <tr>
                         <td><?php echo $i++; ?></td>
-                        <td class="text-capitalize fw-semibold text-dark"><?php echo $row->learner_name; ?></td>
-                        <td class="text-capitalize"><?php echo $row->course_name; ?></td>
-                        <td><?php echo date('d-M-Y', strtotime($row->attendance_date)); ?></td>
-                        <td>
-                            <span class="badge bg-label-<?php 
-                                if($row->attendance_status == 'Present') echo 'success';
-                                elseif($row->attendance_status == 'Absent') echo 'danger';
-                                else echo 'warning';
-                            ?>"><?php echo $row->attendance_status; ?></span>
+                        <td class="text-capitalize fw-semibold text-dark"><?php echo $row->department_name; ?></td>
+                        <td class="text-center fw-bold text-dark"><?php echo $row->course_count; ?></td>
+                        <td class="fw-semibold text-dark">$<?php echo number_format($row->total_amount, 2); ?></td>
+                        <td class="fw-bold text-success">$<?php echo number_format($row->paid_amount, 2); ?></td>
+                        <td class="fw-semibold text-warning">$<?php echo number_format($row->unpaid_amount, 2); ?></td>
+                        <td class="fw-bold text-danger">$<?php echo number_format($balance, 2); ?></td>
+                        <td class="text-center">
+                            <a href="<?php echo base_url(); ?>reports-course/<?php echo $row->category_id; ?>" class="btn btn-primary btn-sm px-3 rounded text-white">
+                                <i class="bx bx-show-alt me-1"></i> View Courses
+                            </a>
                         </td>
                     </tr>
                     <?php } ?>

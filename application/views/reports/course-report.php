@@ -44,8 +44,8 @@
                             <td class="fw-semibold text-warning">$<?php echo number_format($row->unpaid_amount, 2); ?></td>
                             <td class="fw-bold text-danger">$<?php echo number_format($balance, 2); ?></td>
                             <td class="text-center">
-                                <a href="<?php echo base_url(); ?>reports-learner/<?php echo $row->course_id; ?>" class="btn btn-primary btn-sm px-3 rounded text-white">
-                                    <i class="bx bx-show-alt me-1"></i> View Learners
+                                <a href="<?php echo base_url(); ?>reports-batch/<?php echo $row->course_id; ?>" class="btn btn-primary btn-sm px-3 rounded text-white">
+                                    <i class="bx bx-show-alt me-1"></i> View Batches
                                 </a>
                             </td>
                         </tr>

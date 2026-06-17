@@ -17,6 +17,7 @@
                             <th class="w-min-40">S. No</th>
                             <th>Learner Name</th>
                             <th>Course Name</th>
+                            <th>Batch Name</th>
                             <th>Department</th>
                             <th>Classes Count</th>
                             <th>Amount (USD)</th>
@@ -34,6 +35,7 @@
                             <td><?php echo $i++; ?></td>
                             <td class="text-capitalize fw-semibold text-dark"><?php echo $row->learner_name; ?></td>
                             <td class="text-capitalize fw-semibold text-dark"><?php echo $row->course_name; ?></td>
+                            <td class="text-capitalize text-muted"><?php echo htmlspecialchars($row->batch_name ?? 'None'); ?></td>
                             <td class="text-muted"><?php echo $row->department_name; ?></td>
                             <td><?php echo $row->classes_count; ?> (<?php echo $row->classes_type; ?>)</td>
                             <td class="fw-bold">$<?php echo number_format($row->amount_usd, 2); ?></td>
@@ -87,6 +89,10 @@
                     <div class="col-12">
                         <label class="w-100 fw-bold text-black mb-1">Course Name</label>
                         <div id="lcCourseName" class="text-capitalize text-black fs-6 fw-semibold"></div>
+                    </div>
+                    <div class="col-12">
+                        <label class="w-100 fw-bold text-black mb-1">Batch Name</label>
+                        <div id="lcBatchName" class="text-capitalize text-black fs-6 fw-semibold"></div>
                     </div>
                     <div class="col-6">
                         <label class="w-100 fw-bold text-black mb-1">USD Amount</label>
@@ -154,6 +160,7 @@
                 $('#lcLearnerName').html(data.learnerName);
                 $('#lcCategoryName').html(data.categoryName);
                 $('#lcCourseName').html(data.courseName);
+                $('#lcBatchName').html(data.batchName);
                 $('#lcAmountUsd').html(data.amountUsd);
                 $('#lcPreferCurrency').html(data.preferCurrency);
                 $('#lcCurrencyValue').html(data.currencyValue);

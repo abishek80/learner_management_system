@@ -28,15 +28,35 @@ class Web extends CI_Controller {
         $this->db->where('delete_status', 0);
         $data['overall_courses'] = $this->db->count_all_results('course');
 
-        // Recent Attendance
-        $this->db->select('l.name as learner_name, c.course_name, a.attendance_date, a.attendance_status, a.id');
-        $this->db->from('attendance a');
-        $this->db->join('learner l', 'l.id = a.learner_id');
-        $this->db->join('course c', 'c.id = a.course_id');
-        $this->db->where('a.delete_status', 0);
-        $this->db->order_by('a.attendance_date', 'DESC');
-        $this->db->limit(10);
-        $data['recent_attendance'] = $this->db->get()->result();
+        $query = $this->db->query("
+            SELECT 
+                d.id AS category_id, 
+                d.department_name,
+                (SELECT COUNT(c.id) FROM course c WHERE c.department_id = d.id AND c.delete_status = 0) AS course_count,
+                COALESCE(
+                    (SELECT SUM(lc.amount_usd) 
+                     FROM learner_course lc 
+                     WHERE lc.category_id = d.id AND lc.delete_status = 0), 0
+                ) AS total_amount,
+                COALESCE(
+                    (SELECT SUM(p.amount_usd) 
+                     FROM payment p 
+                     JOIN learner_course lc ON lc.learner_id = p.learner_id AND lc.course_id = p.course_id
+                     WHERE lc.category_id = d.id AND p.payment_status = 'paid' AND p.delete_status = 0 AND lc.delete_status = 0), 0
+                ) AS paid_amount,
+                COALESCE(
+                    (SELECT SUM(p.amount_usd) 
+                     FROM payment p 
+                     JOIN learner_course lc ON lc.learner_id = p.learner_id AND lc.course_id = p.course_id
+                     WHERE lc.category_id = d.id AND p.payment_status = 'pending' AND p.delete_status = 0 AND lc.delete_status = 0), 0
+                ) AS unpaid_amount
+            FROM department d
+            WHERE d.delete_status = 0
+            ORDER BY d.department_name ASC
+        ");
+
+        $data['categories'] = $query->result();
+        $data['activeLink'] = 'reports';
 
         $this->load->view('settings/header');
         $this->load->view('dashboard', $data);
@@ -471,11 +491,12 @@ class Web extends CI_Controller {
     // ----------------------------------------------------
     public function learner_course_list($activeLink = '')
     {
-        $this->db->select('lc.*, l.name as learner_name, c.course_name, d.department_name');
+        $this->db->select('lc.*, l.name as learner_name, c.course_name, d.department_name, b.batch_name');
         $this->db->from('learner_course lc');
         $this->db->join('learner l', 'l.id = lc.learner_id');
         $this->db->join('course c', 'c.id = lc.course_id');
         $this->db->join('department d', 'd.id = lc.category_id');
+        $this->db->join('batch b', 'b.id = lc.batch_id', 'left');
         $this->db->where('lc.delete_status', 0);
         if ($activeLink == 'active') {
             $this->db->where('lc.status', 'active');
@@ -499,6 +520,7 @@ class Web extends CI_Controller {
         $data['learnerId'] = $this->input->get('learner_id') ?? "";
         $data['categoryId'] = "";
         $data['courseId'] = "";
+        $data['batchId'] = "";
         $data['counselorId'] = "";
         $data['amountUsd'] = "";
         $data['preferCurrency'] = "USD";
@@ -512,6 +534,7 @@ class Web extends CI_Controller {
         $data['categories'] = $this->commonmodel->get_records('department', array('delete_status' => 0, 'status' => 'active'), 'department_name', 'ASC');
         $data['counselors'] = $this->commonmodel->get_records('counselor', array('delete_status' => 0, 'status' => 'active'), 'name', 'ASC');
         $data['courses'] = array(); // dynamically populated on category selection
+        $data['batches'] = array(); // dynamically populated on course selection
 
         $this->load->view('settings/header');
         $this->load->view('learner_course/learner-course-form', $data);
@@ -530,6 +553,7 @@ class Web extends CI_Controller {
         $data['learnerId'] = $lc->learner_id;
         $data['categoryId'] = $lc->category_id;
         $data['courseId'] = $lc->course_id;
+        $data['batchId'] = $lc->batch_id;
         $data['counselorId'] = $lc->counselor_id;
         $data['amountUsd'] = $lc->amount_usd;
         $data['preferCurrency'] = $lc->prefer_currency;
@@ -543,6 +567,7 @@ class Web extends CI_Controller {
         $data['categories'] = $this->commonmodel->get_records('department', array('delete_status' => 0, 'status' => 'active'), 'department_name', 'ASC');
         $data['counselors'] = $this->commonmodel->get_records('counselor', array('delete_status' => 0, 'status' => 'active'), 'name', 'ASC');
         $data['courses'] = $this->commonmodel->get_records('course', array('department_id' => $lc->category_id, 'delete_status' => 0), 'course_name', 'ASC');
+        $data['batches'] = $this->commonmodel->get_records('batch', array('course_id' => $lc->course_id, 'delete_status' => 0), 'batch_name', 'ASC');
 
         $this->load->view('settings/header');
         $this->load->view('learner_course/learner-course-form', $data);
@@ -555,6 +580,7 @@ class Web extends CI_Controller {
         $learner_id = $this->input->post('learner_id');
         $category_id = $this->input->post('category_id');
         $course_id = $this->input->post('course_id');
+        $batch_id = $this->input->post('batch_id');
         $counselor_id = $this->input->post('counselor_id');
         $amount_usd = $this->input->post('amount_usd');
         $prefer_currency = $this->input->post('prefer_currency');
@@ -568,6 +594,7 @@ class Web extends CI_Controller {
             'learner_id' => $learner_id,
             'category_id' => $category_id,
             'course_id' => $course_id,
+            'batch_id' => !empty($batch_id) ? $batch_id : NULL,
             'counselor_id' => !empty($counselor_id) ? $counselor_id : NULL,
             'amount_usd' => $amount_usd,
             'prefer_currency' => $prefer_currency,
@@ -588,6 +615,13 @@ class Web extends CI_Controller {
         }
 
         if ($res) {
+            // Also update any payments for this learner/course that don't have a batch_id
+            if (!empty($batch_id)) {
+                $batch_id_esc = intval($batch_id);
+                $learner_id_esc = intval($learner_id);
+                $course_id_esc = intval($course_id);
+                $this->db->query("UPDATE payment SET batch_id = $batch_id_esc WHERE learner_id = $learner_id_esc AND course_id = $course_id_esc AND (batch_id IS NULL OR batch_id = 0)");
+            }
             $data["isError"] = FALSE;
             $data["message"] = $msg;
         } else {
@@ -600,12 +634,13 @@ class Web extends CI_Controller {
     public function getLearnerCourseDetail()
     {
         $id = $this->input->post('lcId');
-        $this->db->select('lc.*, l.name as learner_name, c.course_name, d.department_name, co.name as counselor_name');
+        $this->db->select('lc.*, l.name as learner_name, c.course_name, d.department_name, co.name as counselor_name, b.batch_name');
         $this->db->from('learner_course lc');
         $this->db->join('learner l', 'l.id = lc.learner_id');
         $this->db->join('course c', 'c.id = lc.course_id');
         $this->db->join('department d', 'd.id = lc.category_id');
         $this->db->join('counselor co', 'co.id = lc.counselor_id', 'left');
+        $this->db->join('batch b', 'b.id = lc.batch_id', 'left');
         $this->db->where('lc.id', $id);
         $lc = $this->db->get()->row();
 
@@ -619,6 +654,7 @@ class Web extends CI_Controller {
                 'learnerName' => $lc->learner_name,
                 'categoryName' => $lc->department_name,
                 'courseName' => $lc->course_name,
+                'batchName' => $lc->batch_name ?? 'None',
                 'counselorName' => $lc->counselor_name ?? 'None',
                 'amountUsd' => '$' . number_format($lc->amount_usd, 2),
                 'preferCurrency' => $lc->prefer_currency,
@@ -746,9 +782,18 @@ class Web extends CI_Controller {
         $payment_reference = $this->input->post('payment_reference');
         $payment_status = $this->input->post('payment_status');
 
+        // Fetch the enrollment to get the batch_id
+        $enrollment = $this->commonmodel->get_single_record('learner_course', array(
+            'learner_id' => $learner_id,
+            'course_id' => $course_id,
+            'delete_status' => 0
+        ));
+        $batch_id = ($enrollment && !empty($enrollment->batch_id)) ? $enrollment->batch_id : NULL;
+
         $saveData = array(
             'learner_id' => $learner_id,
             'course_id' => $course_id,
+            'batch_id' => $batch_id,
             'amount_local' => $amount_local,
             'amount_usd' => $amount_usd,
             'payment_date' => $payment_date,
@@ -823,13 +868,36 @@ class Web extends CI_Controller {
     // ----------------------------------------------------
     public function attendance_list()
     {
-        $this->db->select('a.*, l.name as learner_name, c.course_name');
-        $this->db->from('attendance a');
-        $this->db->join('learner l', 'l.id = a.learner_id');
-        $this->db->join('course c', 'c.id = a.course_id');
-        $this->db->where('a.delete_status', 0);
-        $this->db->order_by('a.attendance_date', 'DESC');
-        $data['attendanceList'] = $this->db->get()->result();
+        $query = $this->db->query("
+            SELECT 
+                lc.id AS enrollment_id,
+                lc.learner_id,
+                lc.course_id,
+                lc.batch_id,
+                l.name AS learner_name,
+                l.email,
+                l.phone_number,
+                c.course_name,
+                b.batch_name,
+                COALESCE(b.class_count, 0) AS batch_class_count,
+                COALESCE(lc.classes_count, 0) AS enrollment_class_count,
+                (
+                    SELECT COUNT(a.id) 
+                    FROM attendance a 
+                    WHERE a.learner_id = lc.learner_id 
+                      AND a.course_id = lc.course_id 
+                      AND (lc.batch_id IS NULL OR lc.batch_id = 0 OR a.batch_id = lc.batch_id)
+                      AND a.attendance_status = 'Present' 
+                      AND a.delete_status = 0
+                ) AS attended_class_count
+            FROM learner_course lc
+            JOIN learner l ON l.id = lc.learner_id
+            JOIN course c ON c.id = lc.course_id
+            LEFT JOIN batch b ON b.id = lc.batch_id
+            WHERE lc.delete_status = 0
+            ORDER BY lc.id DESC
+        ");
+        $data['attendanceList'] = $query->result();
 
         $this->load->view('settings/header');
         $this->load->view('attendance/attendance-list', $data);
@@ -887,6 +955,14 @@ class Web extends CI_Controller {
         $success = TRUE;
 
         foreach ($attendance_data as $learner_id => $status) {
+            // Fetch the enrollment to get the batch_id
+            $enrollment = $this->commonmodel->get_single_record('learner_course', array(
+                'learner_id' => $learner_id,
+                'course_id' => $course_id,
+                'delete_status' => 0
+            ));
+            $batch_id = ($enrollment && !empty($enrollment->batch_id)) ? $enrollment->batch_id : NULL;
+
             // Check if attendance already recorded
             $existing = $this->commonmodel->get_single_record('attendance', array(
                 'learner_id' => $learner_id,
@@ -898,6 +974,7 @@ class Web extends CI_Controller {
             if ($existing) {
                 // Update
                 $res = $this->commonmodel->update_record('attendance', array('id' => $existing->id), array(
+                    'batch_id' => $batch_id,
                     'attendance_status' => $status,
                     'created_by' => $creator
                 ));
@@ -906,6 +983,7 @@ class Web extends CI_Controller {
                 $res = $this->commonmodel->insert_record('attendance', array(
                     'learner_id' => $learner_id,
                     'course_id' => $course_id,
+                    'batch_id' => $batch_id,
                     'attendance_date' => $attendance_date,
                     'attendance_status' => $status,
                     'created_by' => $creator
@@ -1069,12 +1147,52 @@ class Web extends CI_Controller {
         $this->load->view('settings/footer');
     }
 
-    public function reports_learner($course_id)
+    public function reports_batch($course_id)
     {
         $course = $this->commonmodel->get_single_record('course', array('id' => $course_id, 'delete_status' => 0));
         if (!$course) {
             redirect(base_url() . 'reports-category');
         }
+        
+        $query = $this->db->query("
+            SELECT 
+                b.id AS batch_id, 
+                b.batch_name,
+                (SELECT COUNT(lc.id) FROM learner_course lc WHERE lc.batch_id = b.id AND lc.delete_status = 0) AS user_count,
+                COALESCE(
+                    (SELECT SUM(lc.amount_usd) FROM learner_course lc WHERE lc.batch_id = b.id AND lc.delete_status = 0), 0
+                ) AS total_amount,
+                COALESCE(
+                    (SELECT SUM(p.amount_usd) 
+                     FROM payment p 
+                     WHERE p.batch_id = b.id AND p.payment_status = 'paid' AND p.delete_status = 0), 0
+                ) AS paid_amount,
+                COALESCE(
+                    (SELECT SUM(p.amount_usd) 
+                     FROM payment p 
+                     WHERE p.batch_id = b.id AND p.payment_status = 'pending' AND p.delete_status = 0), 0
+                ) AS unpaid_amount
+            FROM batch b
+            WHERE b.course_id = ? AND b.delete_status = 0
+            ORDER BY b.batch_name ASC
+        ", array($course_id));
+        
+        $data['course'] = $course;
+        $data['batches'] = $query->result();
+        $data['activeLink'] = 'reports';
+        
+        $this->load->view('settings/header');
+        $this->load->view('reports/batch-report', $data);
+        $this->load->view('settings/footer');
+    }
+
+    public function reports_learner($batch_id)
+    {
+        $batch = $this->commonmodel->get_single_record('batch', array('id' => $batch_id, 'delete_status' => 0));
+        if (!$batch) {
+            redirect(base_url() . 'reports-category');
+        }
+        $course = $this->commonmodel->get_single_record('course', array('id' => $batch->course_id, 'delete_status' => 0));
         
         $query = $this->db->query("
             SELECT 
@@ -1087,19 +1205,20 @@ class Web extends CI_Controller {
                 COALESCE(
                     (SELECT SUM(p.amount_usd) 
                      FROM payment p 
-                     WHERE p.learner_id = l.id AND p.course_id = ? AND p.payment_status = 'paid' AND p.delete_status = 0), 0
+                     WHERE p.learner_id = l.id AND p.batch_id = ? AND p.payment_status = 'paid' AND p.delete_status = 0), 0
                 ) AS paid_amount,
                 COALESCE(
                     (SELECT SUM(p.amount_usd) 
                      FROM payment p 
-                     WHERE p.learner_id = l.id AND p.course_id = ? AND p.payment_status = 'pending' AND p.delete_status = 0), 0
+                     WHERE p.learner_id = l.id AND p.batch_id = ? AND p.payment_status = 'pending' AND p.delete_status = 0), 0
                 ) AS unpaid_amount
             FROM learner_course lc
             JOIN learner l ON l.id = lc.learner_id
-            WHERE lc.course_id = ? AND lc.delete_status = 0
+            WHERE lc.batch_id = ? AND lc.delete_status = 0
             ORDER BY l.name ASC
-        ", array($course_id, $course_id, $course_id));
+        ", array($batch_id, $batch_id, $batch_id));
         
+        $data['batch'] = $batch;
         $data['course'] = $course;
         $data['learners'] = $query->result();
         $data['activeLink'] = 'reports';
@@ -1109,7 +1228,7 @@ class Web extends CI_Controller {
         $this->load->view('settings/footer');
     }
 
-    public function reports_all($course_id = NULL)
+    public function reports_all($course_id = NULL, $batch_id = NULL)
     {
         $course_name = '';
         $back_link = base_url() . 'reports-category';
@@ -1117,7 +1236,15 @@ class Web extends CI_Controller {
             $course = $this->commonmodel->get_single_record('course', array('id' => $course_id, 'delete_status' => 0));
             if ($course) {
                 $course_name = $course->course_name;
-                $back_link = base_url() . 'reports-learner/' . $course_id;
+                if ($batch_id !== NULL) {
+                    $back_link = base_url() . 'reports-learner/' . $batch_id;
+                    $batch = $this->commonmodel->get_single_record('batch', array('id' => $batch_id, 'delete_status' => 0));
+                    if ($batch) {
+                        $course_name .= ' (' . $batch->batch_name . ')';
+                    }
+                } else {
+                    $back_link = base_url() . 'reports-batch/' . $course_id;
+                }
             }
         }
 
@@ -1132,6 +1259,7 @@ class Web extends CI_Controller {
                 c.course_name,
                 co.name AS counselor_name,
                 lc.course_id,
+                lc.batch_id,
                 lc.learner_id,
                 lc.amount_usd AS total_fees_usd,
                 lc.prefer_currency,
@@ -1140,22 +1268,22 @@ class Web extends CI_Controller {
                 (
                     SELECT COALESCE(SUM(p.amount_usd), 0) 
                     FROM payment p 
-                    WHERE p.learner_id = l.id AND p.course_id = lc.course_id AND p.payment_status = 'paid' AND p.delete_status = 0
+                    WHERE p.learner_id = l.id AND p.course_id = lc.course_id AND (lc.batch_id IS NULL OR lc.batch_id = 0 OR p.batch_id = lc.batch_id) AND p.payment_status = 'paid' AND p.delete_status = 0
                 ) AS paid_usd,
                 (
                     SELECT COALESCE(SUM(p.amount_local), 0) 
                     FROM payment p 
-                    WHERE p.learner_id = l.id AND p.course_id = lc.course_id AND p.payment_status = 'paid' AND p.delete_status = 0
+                    WHERE p.learner_id = l.id AND p.course_id = lc.course_id AND (lc.batch_id IS NULL OR lc.batch_id = 0 OR p.batch_id = lc.batch_id) AND p.payment_status = 'paid' AND p.delete_status = 0
                 ) AS paid_local,
                 (
                     SELECT COALESCE(SUM(p.amount_usd), 0) 
                     FROM payment p 
-                    WHERE p.learner_id = l.id AND p.course_id = lc.course_id AND p.payment_status = 'pending' AND p.delete_status = 0
+                    WHERE p.learner_id = l.id AND p.course_id = lc.course_id AND (lc.batch_id IS NULL OR lc.batch_id = 0 OR p.batch_id = lc.batch_id) AND p.payment_status = 'pending' AND p.delete_status = 0
                 ) AS pending_usd,
                 (
                     SELECT COALESCE(SUM(p.amount_local), 0) 
                     FROM payment p 
-                    WHERE p.learner_id = l.id AND p.course_id = lc.course_id AND p.payment_status = 'pending' AND p.delete_status = 0
+                    WHERE p.learner_id = l.id AND p.course_id = lc.course_id AND (lc.batch_id IS NULL OR lc.batch_id = 0 OR p.batch_id = lc.batch_id) AND p.payment_status = 'pending' AND p.delete_status = 0
                 ) AS pending_local,
                 lc.classes_count,
                 lc.emi_count,
@@ -1172,6 +1300,10 @@ class Web extends CI_Controller {
         if ($course_id !== NULL) {
             $sql .= " AND lc.course_id = ? ";
             $params[] = $course_id;
+        }
+        if ($batch_id !== NULL) {
+            $sql .= " AND lc.batch_id = ? ";
+            $params[] = $batch_id;
         }
 
         $sql .= " ORDER BY lc.id ASC ";
@@ -1194,10 +1326,11 @@ class Web extends CI_Controller {
                 FROM payment 
                 WHERE learner_id = ? 
                   AND course_id = ? 
+                  AND (batch_id = ? OR ? IS NULL OR ? = 0)
                   AND payment_status = 'paid' 
                   AND delete_status = 0 
                 ORDER BY payment_date ASC
-            ", array($row->learner_id, $row->course_id));
+            ", array($row->learner_id, $row->course_id, $row->batch_id, $row->batch_id, $row->batch_id));
             $payments = $pm_query->result();
 
             $row->emi_dates = array();
@@ -1332,5 +1465,128 @@ class Web extends CI_Controller {
         } else {
             echo json_encode(array());
         }
+    }
+
+    // ----------------------------------------------------
+    // BATCH MODULE
+    // ----------------------------------------------------
+    public function batch_list($activeLink = '')
+    {
+        $where = array('batch.delete_status' => 0);
+        if ($activeLink == 'active') {
+            $where['batch.status'] = 'active';
+        } elseif ($activeLink == 'inactive') {
+            $where['batch.status'] = 'inactive';
+        }
+        
+        $query = $this->db->select('batch.*, course.course_name')
+                          ->from('batch')
+                          ->join('course', 'course.id = batch.course_id', 'left')
+                          ->where($where)
+                          ->order_by('batch.id', 'DESC')
+                          ->get();
+        $data['batchList'] = $query->result();
+        $data['activeLink'] = $activeLink;
+
+        $this->load->view('settings/header');
+        $this->load->view('batch/batch-list', $data);
+        $this->load->view('settings/footer');
+    }
+
+    public function batch_add()
+    {
+        $data['courses'] = $this->commonmodel->get_records('course', array('delete_status' => 0, 'status' => 'active'), 'course_name', 'ASC');
+        $data['formTitle'] = "Add Batch";
+        $data['token'] = md5(uniqid(rand(), true));
+        $data['batchId'] = "";
+        $data['courseId'] = "";
+        $data['batchName'] = "";
+        $data['classCount'] = "";
+        $data['status'] = "active";
+
+        $this->load->view('settings/header');
+        $this->load->view('batch/batch-form', $data);
+        $this->load->view('settings/footer');
+    }
+
+    public function batch_edit($id)
+    {
+        $batch = $this->commonmodel->get_single_record('batch', array('id' => $id, 'delete_status' => 0));
+        if (!$batch) {
+            redirect(base_url() . 'batch-list');
+        }
+        $data['courses'] = $this->commonmodel->get_records('course', array('delete_status' => 0, 'status' => 'active'), 'course_name', 'ASC');
+        $data['formTitle'] = "Edit Batch";
+        $data['token'] = md5(uniqid(rand(), true));
+        $data['batchId'] = $batch->id;
+        $data['courseId'] = $batch->course_id;
+        $data['batchName'] = $batch->batch_name;
+        $data['classCount'] = $batch->class_count;
+        $data['status'] = $batch->status;
+
+        $this->load->view('settings/header');
+        $this->load->view('batch/batch-form', $data);
+        $this->load->view('settings/footer');
+    }
+
+    public function batchFormSave()
+    {
+        $batch_id = $this->input->post('batch_id');
+        $course_id = $this->input->post('course_id');
+        $batch_name = $this->input->post('batch_name');
+        $class_count = $this->input->post('class_count');
+        $status = $this->input->post('status');
+
+        $saveData = array(
+            'course_id' => $course_id,
+            'batch_name' => $batch_name,
+            'class_count' => !empty($class_count) ? intval($class_count) : 0,
+            'status' => $status,
+            'created_by' => $this->session->userdata('userid') ? $this->session->userdata('userid') : 1
+        );
+
+        if (!empty($batch_id)) {
+            $res = $this->commonmodel->update_record('batch', array('id' => $batch_id), $saveData);
+            $msg = "Batch updated successfully.";
+        } else {
+            $res = $this->commonmodel->insert_record('batch', $saveData);
+            $msg = "Batch added successfully.";
+        }
+
+        if ($res) {
+            $data["isError"] = FALSE;
+            $data["message"] = $msg;
+        } else {
+            $data["isError"] = TRUE;
+            $data["message"] = "Failed to save batch.";
+        }
+        echo json_encode($data);
+    }
+
+    public function getBatchDetail()
+    {
+        $id = $this->input->post('batchId');
+        $batch = $this->commonmodel->get_single_record('batch', array('id' => $id));
+        if ($batch) {
+            $course = $this->commonmodel->get_single_record('course', array('id' => $batch->course_id));
+            $creator = $this->commonmodel->get_single_record('users', array('id' => $batch->created_by));
+            echo json_encode(array(
+                'batch_name' => $batch->batch_name,
+                'course_name' => $course ? $course->course_name : 'None',
+                'class_count' => $batch->class_count,
+                'status' => ucfirst($batch->status),
+                'createdBy' => $creator ? $creator->name : 'Admin',
+                'createdAt' => date('d-M-Y H:i A', strtotime($batch->created_at))
+            ));
+        } else {
+            echo json_encode(array());
+        }
+    }
+
+    public function get_batches_by_course()
+    {
+        $course_id = $this->input->post('course_id');
+        $batches = $this->commonmodel->get_records('batch', array('course_id' => $course_id, 'status' => 'active', 'delete_status' => 0), 'batch_name', 'ASC');
+        echo json_encode($batches ? $batches : array());
     }
 }

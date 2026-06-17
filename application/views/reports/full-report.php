@@ -31,7 +31,7 @@
                 </div>
             </div>
             <div class="table-responsive">
-                <table class="zero_config table table-striped table-bordered" id="full_report_table" style="font-size: 13px;">
+                <table class="table table-striped table-bordered" id="full_report_table" style="font-size: 13px;">
                     <thead>
                         <tr>
                             <th class="w-min-40">S. No</th>

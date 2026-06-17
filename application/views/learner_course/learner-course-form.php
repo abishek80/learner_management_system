@@ -40,8 +40,20 @@
                 <div class="col-lg-4 col-md-6 col-sm-12">
                     <label class="w-100 fw-bold text-black mb-2 fs-14px">Select Course <span class="text-danger">*</span></label>
                     <select name="course_id" id="course_id" class="form-select select2" data-placeholder="Select Course">
+                        <option value="">Select Course</option>
                         <?php foreach($courses as $c) { ?>
                             <option value="<?php echo $c->id; ?>" <?php echo ($c->id == $courseId) ? 'selected' : ''; ?>><?php echo $c->course_name; ?></option>
+                        <?php } ?>
+                    </select>
+                </div>
+
+                <!-- Select Batch -->
+                <div class="col-lg-4 col-md-6 col-sm-12">
+                    <label class="w-100 fw-bold text-black mb-2 fs-14px">Select Batch <span class="text-danger">*</span></label>
+                    <select name="batch_id" id="batch_id" class="form-select select2" data-placeholder="Select Batch">
+                        <option value="">Select Batch</option>
+                        <?php foreach($batches as $b) { ?>
+                            <option value="<?php echo $b->id; ?>" <?php echo ($b->id == $batchId) ? 'selected' : ''; ?>><?php echo $b->batch_name; ?></option>
                         <?php } ?>
                     </select>
                 </div>
@@ -128,10 +140,11 @@
             }
         });
 
-        // 2. Auto price retrieval on course selection
+        // 2. Auto price retrieval and cascading batches on course selection
         $('#course_id').on('change', function() {
             var course_id = $(this).val();
             if (course_id) {
+                // Fetch price
                 $.ajax({
                     url: '<?php echo base_url(); ?>get_course_price',
                     type: 'POST',
@@ -141,8 +154,31 @@
                         $('#amount_usd').val(data.amount_usd);
                     }
                 });
+
+                // Fetch batches
+                $.ajax({
+                    url: '<?php echo base_url(); ?>get_batches_by_course',
+                    type: 'POST',
+                    dataType: 'json',
+                    data: { course_id: course_id },
+                    success: function(data) {
+                        var batchSelect = $('#batch_id');
+                        batchSelect.empty();
+                        batchSelect.append('<option value="">Select Batch</option>');
+                        $.each(data, function(index, batch) {
+                            batchSelect.append('<option value="' + batch.id + '">' + batch.batch_name + '</option>');
+                        });
+                        // Set selected if we are editing
+                        var selectedBatchId = '<?php echo $batchId; ?>';
+                        if (selectedBatchId) {
+                            batchSelect.val(selectedBatchId);
+                        }
+                        batchSelect.trigger('change');
+                    }
+                });
             } else {
                 $('#amount_usd').val('');
+                $('#batch_id').empty().trigger('change');
             }
         });
     });
@@ -153,6 +189,7 @@
             learner_id: { required: true },
             category_id: { required: true },
             course_id: { required: true },
+            batch_id: { required: true },
             counselor_id: { required: true },
             amount_usd: { required: true, number: true },
             prefer_currency: { required: true },
@@ -165,6 +202,7 @@
             learner_id: "Please select learner",
             category_id: "Please select category",
             course_id: "Please select course",
+            batch_id: "Please select batch",
             counselor_id: "Please select counselor",
             amount_usd: "Please enter USD amount",
             prefer_currency: "Please enter currency code",

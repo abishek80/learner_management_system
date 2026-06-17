@@ -1,20 +1,23 @@
 <section class="content-wrapper">
     <div class="container-xxl flex-grow-1 container-p-y">
         <div class="d-flex align-items-center mb-3">
-            <a href="<?php echo base_url(); ?>reports-course/<?php echo $course->department_id; ?>" class="fw-bold text-black"><i class="bx bx-chevron-left fs-2 fw-bold text-black"></i></a>
-            <h4 class="fw-bold mb-0 text-black">Learner Details for Course: <span class="text-primary"><?php echo $course->course_name; ?></span></h4>
+            <a href="<?php echo base_url(); ?>reports-batch/<?php echo $course->id; ?>" class="fw-bold text-black"><i class="bx bx-chevron-left fs-2 fw-bold text-black"></i></a>
+            <h4 class="fw-bold mb-0 text-black">Learner Details for Batch: <span class="text-primary"><?php echo htmlspecialchars($batch->batch_name); ?></span> <small class="text-muted">(<?php echo htmlspecialchars($course->course_name); ?>)</small></h4>
         </div>
         <div class="card p-3" id="report_content_card">
             <div class="d-flex justify-content-between align-items-center border-bottom mb-3 pb-3 flex-wrap gap-3">
                 <div>
                     <h5 class="fw-bold mb-1 text-black">Enrolled Learners Financials</h5>
-                    <p class="text-muted mb-0">List of learners enrolled and their payments status.</p>
+                    <p class="text-muted mb-0">List of learners enrolled in this batch and their payments status.</p>
                 </div>
                 <div class="d-flex gap-2">
-                    <button onclick="exportReportToExcel('learner_report_table', 'Learners_Financial_Report_<?php echo str_replace(' ', '_', $course->course_name); ?>')" class="btn btn-outline-success btn-sm px-3 rounded"><i class="bx bx-file me-1"></i> Export Excel</button>
-                    <button onclick="exportReportToPDF('report_content_card', 'Learners_Financial_Report_<?php echo str_replace(' ', '_', $course->course_name); ?>.pdf')" class="btn btn-outline-danger btn-sm px-3 rounded"><i class="bx bx-pdf-document me-1"></i> Export PDF</button>
+                    <?php 
+                        $file_title = str_replace(' ', '_', $course->course_name) . '_' . str_replace(' ', '_', $batch->batch_name);
+                    ?>
+                    <button onclick="exportReportToExcel('learner_report_table', 'Learners_Financial_Report_<?php echo $file_title; ?>')" class="btn btn-outline-success btn-sm px-3 rounded"><i class="bx bx-file me-1"></i> Export Excel</button>
+                    <button onclick="exportReportToPDF('report_content_card', 'Learners_Financial_Report_<?php echo $file_title; ?>.pdf')" class="btn btn-outline-danger btn-sm px-3 rounded"><i class="bx bx-pdf-document me-1"></i> Export PDF</button>
                     
-                    <a href="<?php echo base_url(); ?>reports-all/<?php echo $course->id; ?>" target="_blank" class="btn btn-success btn-sm px-3 rounded text-white fw-bold"><i class="bx bx-bar-chart-square me-1"></i> View & Export Full Report</a>
+                    <a href="<?php echo base_url(); ?>reports-all/<?php echo $course->id; ?>/<?php echo $batch->id; ?>" target="_blank" class="btn btn-success btn-sm px-3 rounded text-white fw-bold"><i class="bx bx-bar-chart-square me-1"></i> View & Export Full Report</a>
                 </div>
             </div>
             <div class="table-responsive">

@@ -11,6 +11,8 @@
         $menu_status = 'department';
     } elseif (strpos($segment, 'course') === 0) {
         $menu_status = 'course';
+    } elseif (strpos($segment, 'batch') === 0) {
+        $menu_status = 'batch';
     } elseif (strpos($segment, 'payment') === 0) {
         $menu_status = 'payment';
     } elseif (strpos($segment, 'attendance') === 0) {
@@ -122,6 +124,12 @@
                         <a href="<?php echo base_url(); ?>course-list" class="menu-link">
                             <i class="menu-icon tf-icons bx bx-book-open"></i>
                             <div data-i18n="Courses">Courses</div>
+                        </a>
+                    </li>
+                    <li class="menu-item <?php echo (isset($menu_status) && $menu_status == 'batch') ? 'active' : ''; ?>">
+                        <a href="<?php echo base_url(); ?>batch-list" class="menu-link">
+                            <i class="menu-icon tf-icons bx bx-collection"></i>
+                            <div data-i18n="Batches">Batches</div>
                         </a>
                     </li>
                     <li class="menu-item <?php echo (isset($menu_status) && $menu_status == 'department') ? 'active' : ''; ?>">
