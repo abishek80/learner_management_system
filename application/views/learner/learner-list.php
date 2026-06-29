@@ -11,7 +11,7 @@
                 <a href="<?php echo base_url(); ?>learner-add" class="btn btn-primary px-4 py-2 rounded text-white">Add Learner</a>
             </div>
             <div class="table-responsive">
-                <table class="zero_config table table-striped table-bordered">
+                 <table class="zero_config table table-striped table-bordered">
                     <thead>
                         <tr>
                             <th class="w-min-40">S. No</th>
@@ -19,6 +19,7 @@
                             <th>Email</th>
                             <th>Phone Number</th>
                             <th>Country</th>
+                            <th>Preferred Currency</th>
                             <th>Status</th>
                             <th class="w-min-75">Action</th>
                         </tr>
@@ -33,9 +34,10 @@
                             <td class="text-capitalize fw-semibold text-dark">
                                 <a href="<?php echo base_url() . 'learner-details/' . $row->id; ?>" class="text-dark hover-primary"><?php echo $row->name; ?></a>
                             </td>
-                            <td><a href="mailto:<?php echo htmlspecialchars(strtolower($row->email)); ?>"><?php echo htmlspecialchars(strtolower($row->email)); ?></a></td>
+                            <td class="text-lowercase"><a href="mailto:<?php echo htmlspecialchars(strtolower($row->email)); ?>"><?php echo htmlspecialchars(strtolower($row->email)); ?></a></td>
                             <td><a href="tel:<?php echo $row->phone_number; ?>"><?php echo $row->phone_number; ?></a></td>
                             <td class="text-capitalize"><?php echo $row->country; ?></td>
+                            <td class="fw-bold text-dark"><?php echo htmlspecialchars(strtoupper($row->prefer_currency ?? 'USD')); ?></td>
                             <td>
                                 <?php if($row->status == 'active') { ?>
                                     <a href="javascript:void(0);" data-value="inactive" data-tablename="learner" data-rowid="<?php echo $row->id; ?>" data-link="<?php echo base_url(); ?>learner-list" class="text-success changeStatus" data-toggle="tooltip" data-placement="top" title="Status Change"> Active </a>

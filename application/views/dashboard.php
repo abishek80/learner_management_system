@@ -34,7 +34,7 @@
                         </div>
                     </div>
                     <h3 class="fw-bold text-black mb-0 mt-3" style="font-size: 26px;">
-                        ₹<span class="amount-format"><?php echo number_format($overall_collection, 2); ?></span>
+                        <span class="amount-format"><?php echo number_format($overall_collection, 2); ?></span>
                     </h3>
                 </div>
             </div>

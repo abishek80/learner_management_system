@@ -37,7 +37,7 @@
                             <td class="text-capitalize fw-semibold text-dark"><?php echo $row->course_name; ?></td>
                             <td class="text-capitalize text-muted"><?php echo htmlspecialchars($row->batch_name ?? 'None'); ?></td>
                             <td class="text-muted"><?php echo $row->department_name; ?></td>
-                            <td><?php echo $row->classes_count; ?> (<?php echo $row->classes_type; ?>)</td>
+                            <td><?php echo htmlspecialchars($row->batch_class_count ?? 0); ?> (<?php echo $row->classes_type; ?>)</td>
                             <td class="fw-bold">$<?php echo number_format($row->amount_usd, 2); ?></td>
                             <td class="fw-semibold text-primary">
                                 <?php echo $row->prefer_currency . ' ' . number_format($row->amount_usd * $row->currency_value, 2); ?>

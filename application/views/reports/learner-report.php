@@ -46,7 +46,7 @@
                             <td><?php echo $i++; ?></td>
                             <td class="text-capitalize fw-semibold text-dark"><?php echo htmlspecialchars($row->learner_name); ?></td>
                             <td><?php echo htmlspecialchars($row->phone_number); ?></td>
-                            <td><?php echo htmlspecialchars(strtolower($row->email)); ?></td>
+                            <td class="text-lowercase"><?php echo htmlspecialchars(strtolower($row->email)); ?></td>
                             <td class="text-capitalize"><?php echo htmlspecialchars($row->country); ?></td>
                             <td class="fw-semibold text-dark">$<?php echo number_format($row->total_amount, 2); ?></td>
                             <td class="fw-bold text-success">$<?php echo number_format($row->paid_amount, 2); ?></td>

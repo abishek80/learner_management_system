@@ -30,7 +30,7 @@
                         <tr>
                             <td><?php echo $i++; ?></td>
                             <td class="text-capitalize fw-semibold text-dark"><?php echo htmlspecialchars($row->name); ?></td>
-                            <td><?php echo htmlspecialchars(strtolower($row->email)); ?></td>
+                            <td class="text-lowercase"><?php echo htmlspecialchars(strtolower($row->email)); ?></td>
                             <td><?php echo htmlspecialchars($row->phone_number); ?></td>
                             <td>
                                 <?php if($row->status == 'active') { ?>
@@ -74,7 +74,7 @@
                     </div>
                     <div class="col-12">
                         <label class="w-100 fw-bold text-black mb-1">Email</label>
-                        <div id="counselorEmail" class="text-black"></div>
+                        <div id="counselorEmail" class="text-lowercase text-black"></div>
                     </div>
                     <div class="col-12">
                         <label class="w-100 fw-bold text-black mb-1">Phone Number</label>

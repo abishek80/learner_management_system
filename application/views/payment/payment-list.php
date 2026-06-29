@@ -54,6 +54,9 @@
                             </td>
                             <td class="px-2">
                                 <div class="d-flex gap-1 justify-content-center">
+                                    <?php if (!empty($row->bill_pdf)): ?>
+                                        <a href="<?php echo base_url() . htmlspecialchars($row->bill_pdf); ?>" target="_blank" class="box-hover text-primary" data-toggle="tooltip" data-placement="top" title="View Bill PDF"> <i class="bx bx-file"></i> </a>
+                                    <?php endif; ?>
                                     <a href="javascript:void(0);" class="box-hover getPaymentId" data-paymentid="<?php echo $row->id; ?>" data-bs-toggle="modal" data-bs-target="#view_modal" data-toggle="tooltip" data-placement="top" title="View"> <i class="bx bx-show-alt"></i> </a>
                                     <a href="<?php echo base_url() . 'payment-edit/' . $row->id; ?>" class="box-hover" data-toggle="tooltip" data-placement="top" title="Edit"> <i class="bx bx-edit-alt"></i> </a>
                                     <a href="javascript:void(0);" data-rowid="<?php echo $row->id; ?>" data-tablename="payment" data-link="<?php echo base_url(); ?>payment-list" class="box-hover trashItem" data-toggle="tooltip" data-placement="top" title="Delete"> <i class="bx bx-trash"></i> </a>
@@ -121,6 +124,12 @@
                         <label class="w-100 fw-bold text-black mb-1">Logged By</label>
                         <div id="createdBy" class="text-capitalize text-black"></div>
                     </div>
+                    <div class="col-12" id="billPdfContainer" style="display:none;">
+                        <label class="w-100 fw-bold text-black mb-1">Bill PDF Document</label>
+                        <div>
+                            <a id="payBillPdfLink" href="" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bx bx-file me-1"></i> Open PDF Document</a>
+                        </div>
+                    </div>
                     <div class="col-12">
                         <label class="w-100 fw-bold text-black mb-1">Logged At</label>
                         <div id="createdAt" class="text-capitalize text-black"></div>
@@ -153,6 +162,12 @@
                 $('#payTxnId').html(data.txnId);
                 $('#payReference').html(data.reference);
                 $('#payStatus').html(data.status);
+                if (data.billPdf) {
+                    $('#billPdfContainer').show();
+                    $('#payBillPdfLink').attr('href', '<?php echo base_url(); ?>' + data.billPdf);
+                } else {
+                    $('#billPdfContainer').hide();
+                }
                 $('#createdBy').html(data.createdBy);
                 $('#createdAt').html(data.createdAt);
             }

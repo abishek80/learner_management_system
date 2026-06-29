@@ -25,14 +25,13 @@
                         <?php
                             $i = 1;
                             foreach ($attendanceList as $row) { 
-                                // Fallback class count: use batch class count first, then course/enrollment classes count
-                                $total_classes = $row->batch_class_count > 0 ? $row->batch_class_count : ($row->enrollment_class_count > 0 ? $row->enrollment_class_count : 0);
+                                $total_classes = $row->batch_class_count > 0 ? $row->batch_class_count : 0;
                                 $percentage = $total_classes > 0 ? round(($row->attended_class_count / $total_classes) * 100, 1) : 0;
                         ?>
                         <tr>
                             <td><?php echo $i++; ?></td>
                             <td class="text-capitalize fw-semibold text-dark"><?php echo htmlspecialchars($row->learner_name); ?></td>
-                            <td><?php echo htmlspecialchars(strtolower($row->email)); ?></td>
+                            <td class="text-lowercase"><?php echo htmlspecialchars(strtolower($row->email)); ?></td>
                             <td><?php echo htmlspecialchars($row->phone_number); ?></td>
                             <td class="text-capitalize text-dark">
                                 <?php echo htmlspecialchars($row->course_name); ?>

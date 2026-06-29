@@ -44,6 +44,13 @@
                                     <span class="text-muted text-capitalize"><?php echo $learner->country; ?></span>
                                 </div>
                             </li>
+                            <li class="col-lg-3 col-md-4 d-flex align-items-center">
+                                <i class="bx bx-money-withdraw text-primary me-3 fs-5"></i>
+                                <div>
+                                    <span class="fw-bold text-black d-block fs-13px">Preferred Currency</span>
+                                    <span class="text-muted text-uppercase"><?php echo htmlspecialchars($learner->prefer_currency ?? 'USD'); ?></span>
+                                </div>
+                            </li>
                             <li class="col-lg-3 col-md-4 d-flex align-items-start">
                                 <i class="bx bx-map text-primary me-2 fs-5 mt-1"></i>
                                 <div>
@@ -124,7 +131,7 @@
                                             <td><?php echo $i++; ?></td>
                                             <td class="fw-semibold text-dark"><?php echo $row->course_name; ?></td>
                                             <td><?php echo $row->department_name; ?></td>
-                                            <td><?php echo $row->classes_count; ?> (<?php echo $row->classes_type; ?>)</td>
+                                            <td><?php echo htmlspecialchars($row->batch_class_count ?? 0); ?> (<?php echo $row->classes_type; ?>)</td>
                                             <td>$<?php echo number_format($row->amount_usd, 2); ?></td>
                                             <td><?php echo $row->prefer_currency . ' ' . number_format($row->amount_usd * $row->currency_value, 2); ?></td>
                                             <td>

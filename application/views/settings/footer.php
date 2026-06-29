@@ -51,6 +51,7 @@
 
         // Function to format number as Indian numbering system
         function formatIndianNumber(number) {
+            number = number.replace(/,/g, '');
             const parts = number.split(".");
             const intPart = parts[0];
             const decPart = parts.length > 1 ? "." + parts[1] : "";

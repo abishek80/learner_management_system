@@ -27,11 +27,15 @@
                     <label class="w-100 fw-bold text-black mb-2 fs-14px">Phone Number <span class="text-danger">*</span></label>
                     <input name="phone_number" id="phone_number" type="text" class="form-control number-only" placeholder="Enter 10-digit Phone Number" value="<?php echo $phoneNumber; ?>">
                 </div>
-                <div class="col-lg-6 col-md-6 col-sm-12">
+                <div class="col-lg-4 col-md-6 col-sm-12">
                     <label class="w-100 fw-bold text-black mb-2 fs-14px">Country <span class="text-danger">*</span></label>
                     <input name="country" id="country" type="text" class="form-control" placeholder="Enter Country" value="<?php echo $country; ?>">
                 </div>
-                <div class="col-lg-6 col-md-6 col-sm-12">
+                <div class="col-lg-4 col-md-6 col-sm-12">
+                    <label class="w-100 fw-bold text-black mb-2 fs-14px">Preferred Currency <span class="text-danger">*</span></label>
+                    <input name="prefer_currency" id="prefer_currency" type="text" class="form-control text-only" placeholder="e.g. USD, INR, EUR" value="<?php echo $preferCurrency; ?>">
+                </div>
+                <div class="col-lg-4 col-md-6 col-sm-12">
                     <label class="w-100 fw-bold text-black mb-2 fs-14px">Status <span class="text-danger">*</span></label>
                     <select name="status" id="status" class="form-select">
                         <option value="active" <?php echo ($status == 'active') ? 'selected' : ''; ?>>Active</option>
@@ -67,6 +71,9 @@
             country: {
                 required: true
             },
+            prefer_currency: {
+                required: true
+            },
             address: {
                 required: true
             },
@@ -90,6 +97,9 @@
             },
             country: {
                 required: "Please Enter Country"
+            },
+            prefer_currency: {
+                required: "Please Enter Preferred Currency"
             },
             address: {
                 required: "Please Enter Address"

@@ -350,6 +350,7 @@ class Web extends CI_Controller {
         $data['phoneNumber'] = "";
         $data['address'] = "";
         $data['country'] = "";
+        $data['preferCurrency'] = "USD";
         $data['status'] = "active";
 
         $this->load->view('settings/header');
@@ -371,6 +372,7 @@ class Web extends CI_Controller {
         $data['phoneNumber'] = $learner->phone_number;
         $data['address'] = $learner->address;
         $data['country'] = $learner->country;
+        $data['preferCurrency'] = $learner->prefer_currency;
         $data['status'] = $learner->status;
 
         $this->load->view('settings/header');
@@ -386,6 +388,7 @@ class Web extends CI_Controller {
         $phone_number = $this->input->post('phone_number');
         $address = $this->input->post('address');
         $country = $this->input->post('country');
+        $prefer_currency = $this->input->post('prefer_currency');
         $status = $this->input->post('status');
 
         $saveData = array(
@@ -394,6 +397,7 @@ class Web extends CI_Controller {
             'phone_number' => $phone_number,
             'address' => $address,
             'country' => $country,
+            'prefer_currency' => $prefer_currency,
             'status' => $status,
             'created_by' => $this->session->userdata('userid') ? $this->session->userdata('userid') : 1
         );
@@ -428,6 +432,7 @@ class Web extends CI_Controller {
                 'phone' => $learner->phone_number,
                 'address' => $learner->address,
                 'country' => $learner->country,
+                'preferCurrency' => $learner->prefer_currency,
                 'status' => ucfirst($learner->status),
                 'createdBy' => $creator ? $creator->name : 'Admin',
                 'createdAt' => date('d-M-Y H:i A', strtotime($learner->created_at))
@@ -447,10 +452,11 @@ class Web extends CI_Controller {
         $data['learner'] = $learner;
 
         // Fetch Enrolled Courses
-        $this->db->select('lc.*, c.course_name, d.department_name');
+        $this->db->select('lc.*, c.course_name, d.department_name, b.class_count as batch_class_count');
         $this->db->from('learner_course lc');
         $this->db->join('course c', 'c.id = lc.course_id');
         $this->db->join('department d', 'd.id = lc.category_id');
+        $this->db->join('batch b', 'b.id = lc.batch_id', 'left');
         $this->db->where(array('lc.learner_id' => $id, 'lc.delete_status' => 0));
         $data['enrolledCourses'] = $this->db->get()->result();
 
@@ -491,7 +497,7 @@ class Web extends CI_Controller {
     // ----------------------------------------------------
     public function learner_course_list($activeLink = '')
     {
-        $this->db->select('lc.*, l.name as learner_name, c.course_name, d.department_name, b.batch_name');
+        $this->db->select('lc.*, l.name as learner_name, c.course_name, d.department_name, b.batch_name, b.class_count as batch_class_count');
         $this->db->from('learner_course lc');
         $this->db->join('learner l', 'l.id = lc.learner_id');
         $this->db->join('course c', 'c.id = lc.course_id');
@@ -526,7 +532,6 @@ class Web extends CI_Controller {
         $data['preferCurrency'] = "USD";
         $data['currencyValue'] = "1.0000";
         $data['classesType'] = "weekly";
-        $data['classesCount'] = "";
         $data['emiCount'] = "1";
         $data['status'] = "active";
 
@@ -559,7 +564,6 @@ class Web extends CI_Controller {
         $data['preferCurrency'] = $lc->prefer_currency;
         $data['currencyValue'] = $lc->currency_value;
         $data['classesType'] = $lc->classes_type;
-        $data['classesCount'] = $lc->classes_count;
         $data['emiCount'] = $lc->emi_count;
         $data['status'] = $lc->status;
 
@@ -586,7 +590,6 @@ class Web extends CI_Controller {
         $prefer_currency = $this->input->post('prefer_currency');
         $currency_value = $this->input->post('currency_value');
         $classes_type = $this->input->post('classes_type');
-        $classes_count = $this->input->post('classes_count');
         $emi_count = $this->input->post('emi_count');
         $status = $this->input->post('status');
 
@@ -600,7 +603,6 @@ class Web extends CI_Controller {
             'prefer_currency' => $prefer_currency,
             'currency_value' => $currency_value,
             'classes_type' => $classes_type,
-            'classes_count' => $classes_count,
             'emi_count' => !empty($emi_count) ? $emi_count : 1,
             'status' => $status,
             'created_by' => $this->session->userdata('userid') ? $this->session->userdata('userid') : 1
@@ -634,7 +636,7 @@ class Web extends CI_Controller {
     public function getLearnerCourseDetail()
     {
         $id = $this->input->post('lcId');
-        $this->db->select('lc.*, l.name as learner_name, c.course_name, d.department_name, co.name as counselor_name, b.batch_name');
+        $this->db->select('lc.*, l.name as learner_name, c.course_name, d.department_name, co.name as counselor_name, b.batch_name, b.class_count as batch_class_count');
         $this->db->from('learner_course lc');
         $this->db->join('learner l', 'l.id = lc.learner_id');
         $this->db->join('course c', 'c.id = lc.course_id');
@@ -661,7 +663,7 @@ class Web extends CI_Controller {
                 'currencyValue' => $lc->currency_value,
                 'localTotal' => $lc->prefer_currency . ' ' . number_format($preferred_total, 2),
                 'classesType' => ucfirst($lc->classes_type),
-                'classesCount' => $lc->classes_count,
+                'classesCount' => $lc->batch_class_count ?? 0,
                 'emiCount' => $lc->emi_count,
                 'status' => ucfirst($lc->status),
                 'createdBy' => $creator ? $creator->name : 'Admin',
@@ -677,6 +679,16 @@ class Web extends CI_Controller {
         $dept_id = $this->input->post('department_id');
         $courses = $this->commonmodel->get_records('course', array('department_id' => $dept_id, 'delete_status' => 0, 'status' => 'active'), 'course_name', 'ASC');
         echo json_encode($courses);
+    }
+
+    public function get_learner_preferred_currency() {
+        $learner_id = $this->input->post('learner_id');
+        $learner = $this->commonmodel->get_single_record('learner', array('id' => $learner_id));
+        if ($learner) {
+            echo json_encode(array('prefer_currency' => $learner->prefer_currency));
+        } else {
+            echo json_encode(array('prefer_currency' => 'USD'));
+        }
     }
 
     public function get_course_price() {
@@ -728,8 +740,11 @@ class Web extends CI_Controller {
         $data['paymentReference'] = "";
         $data['paymentStatus'] = "paid";
 
-        $data['learners'] = $this->commonmodel->get_records('learner', array('delete_status' => 0, 'status' => 'active'), 'name', 'ASC');
+        $data['categories'] = $this->commonmodel->get_records('department', array('delete_status' => 0, 'status' => 'active'), 'department_name', 'ASC');
         $data['courses'] = array();
+        $data['batches'] = array();
+        $data['batchId'] = "";
+        $data['learners'] = array();
 
         $this->load->view('settings/header');
         $this->load->view('payment/payment-form', $data);
@@ -755,14 +770,24 @@ class Web extends CI_Controller {
         $data['paymentReference'] = $pay->payment_reference;
         $data['paymentStatus'] = $pay->payment_status;
 
-        $data['learners'] = $this->commonmodel->get_records('learner', array('delete_status' => 0, 'status' => 'active'), 'name', 'ASC');
+        $data['billPdf'] = $pay->bill_pdf;
+
+        // Fetch selected course department
+        $course = $this->commonmodel->get_single_record('course', array('id' => $pay->course_id));
+        $data['categoryId'] = $course ? $course->department_id : "";
+        $data['categories'] = $this->commonmodel->get_records('department', array('delete_status' => 0, 'status' => 'active'), 'department_name', 'ASC');
+        $data['courses'] = $this->commonmodel->get_records('course', array('department_id' => $data['categoryId'], 'delete_status' => 0), 'course_name', 'ASC');
         
-        // Fetch learner enrolled courses
-        $this->db->select('lc.course_id, c.course_name');
+        // Fetch batches for this course
+        $data['batchId'] = $pay->batch_id;
+        $data['batches'] = $this->commonmodel->get_records('batch', array('course_id' => $pay->course_id, 'delete_status' => 0), 'batch_name', 'ASC');
+        
+        // Fetch learners enrolled in this batch
+        $this->db->select('l.id, l.name, l.email');
         $this->db->from('learner_course lc');
-        $this->db->join('course c', 'c.id = lc.course_id');
-        $this->db->where(array('lc.learner_id' => $pay->learner_id, 'lc.delete_status' => 0));
-        $data['courses'] = $this->db->get()->result();
+        $this->db->join('learner l', 'l.id = lc.learner_id');
+        $this->db->where(array('lc.batch_id' => $pay->batch_id, 'lc.delete_status' => 0, 'lc.status' => 'active'));
+        $data['learners'] = $this->db->get()->result();
 
         $this->load->view('settings/header');
         $this->load->view('payment/payment-form', $data);
@@ -790,6 +815,34 @@ class Web extends CI_Controller {
         ));
         $batch_id = ($enrollment && !empty($enrollment->batch_id)) ? $enrollment->batch_id : NULL;
 
+        if ($enrollment) {
+            // Calculate unpaid amount to validate server-side
+            $this->db->select('COALESCE(SUM(amount_usd), 0) AS total_paid');
+            $this->db->from('payment');
+            $this->db->where(array(
+                'learner_id' => $learner_id,
+                'course_id' => $course_id,
+                'payment_status' => 'paid',
+                'delete_status' => 0
+            ));
+            if (!empty($payment_id_db)) {
+                $this->db->where('id !=', $payment_id_db);
+            }
+            $paid_row = $this->db->get()->row();
+            $total_paid = floatval($paid_row->total_paid);
+            
+            $course_amount = floatval($enrollment->amount_usd);
+            $unpaid_amount = max(0.00, $course_amount - $total_paid);
+
+            if (floatval($amount_usd) > ($unpaid_amount + 0.01)) {
+                echo json_encode(array(
+                    'isError' => TRUE,
+                    'message' => 'Entered amount ($' . number_format($amount_usd, 2) . ') cannot exceed the course unpaid amount ($' . number_format($unpaid_amount, 2) . ').'
+                ));
+                return;
+            }
+        }
+
         $saveData = array(
             'learner_id' => $learner_id,
             'course_id' => $course_id,
@@ -803,6 +856,39 @@ class Web extends CI_Controller {
             'payment_status' => $payment_status,
             'created_by' => $this->session->userdata('userid') ? $this->session->userdata('userid') : 1
         );
+
+        // Handle PDF upload
+        if (isset($_FILES['bill_pdf']) && $_FILES['bill_pdf']['error'] == UPLOAD_ERR_OK) {
+            $config['upload_path']   = './uploads/bills/';
+            $config['allowed_types'] = 'pdf';
+            $config['max_size']      = 10240; // 10MB max
+            $config['encrypt_name']  = TRUE;
+
+            // Ensure directory exists
+            if (!is_dir($config['upload_path'])) {
+                mkdir($config['upload_path'], 0777, TRUE);
+            }
+
+            $this->load->library('upload', $config);
+            $this->upload->initialize($config);
+
+            if ($this->upload->do_upload('bill_pdf')) {
+                $upload_data = $this->upload->data();
+                $saveData['bill_pdf'] = 'uploads/bills/' . $upload_data['file_name'];
+                
+                // If editing, delete old file if it exists
+                if (!empty($payment_id_db)) {
+                    $old_payment = $this->commonmodel->get_single_record('payment', array('id' => $payment_id_db));
+                    if ($old_payment && !empty($old_payment->bill_pdf) && file_exists('./' . $old_payment->bill_pdf)) {
+                        @unlink('./' . $old_payment->bill_pdf);
+                    }
+                }
+            } else {
+                $error = $this->upload->display_errors('', '');
+                echo json_encode(array('isError' => TRUE, 'message' => 'Upload failed: ' . $error));
+                return;
+            }
+        }
 
         if (!empty($payment_id_db)) {
             $res = $this->commonmodel->update_record('payment', array('id' => $payment_id_db), $saveData);
@@ -844,6 +930,7 @@ class Web extends CI_Controller {
                 'txnId' => $pay->payment_id ?? 'N/A',
                 'reference' => $pay->payment_reference ?? 'N/A',
                 'status' => ucfirst($pay->payment_status),
+                'billPdf' => $pay->bill_pdf,
                 'createdBy' => $creator ? $creator->name : 'Admin',
                 'createdAt' => date('d-M-Y H:i A', strtotime($pay->created_at))
             ));
@@ -861,6 +948,63 @@ class Web extends CI_Controller {
         $this->db->where(array('lc.learner_id' => $learner_id, 'lc.delete_status' => 0, 'lc.status' => 'active'));
         $query = $this->db->get();
         echo json_encode($query->result());
+    }
+
+    public function get_learners_by_batch() {
+        $batch_id = $this->input->post('batch_id');
+        $this->db->select('l.id, l.name, l.email');
+        $this->db->from('learner_course lc');
+        $this->db->join('learner l', 'l.id = lc.learner_id');
+        $this->db->where(array('lc.batch_id' => $batch_id, 'lc.delete_status' => 0, 'lc.status' => 'active'));
+        $learners = $this->db->get()->result();
+        echo json_encode($learners);
+    }
+
+    public function get_learner_enrollment_details() {
+        $learner_id = $this->input->post('learner_id');
+        $course_id = $this->input->post('course_id');
+        $payment_id_db = $this->input->post('payment_id_db');
+
+        // 1. Get learner details
+        $learner = $this->commonmodel->get_single_record('learner', array('id' => $learner_id));
+        
+        // 2. Get enrollment details
+        $enrollment = $this->commonmodel->get_single_record('learner_course', array(
+            'learner_id' => $learner_id,
+            'course_id' => $course_id,
+            'delete_status' => 0
+        ));
+        
+        if ($learner && $enrollment) {
+            // 3. Calculate paid amount in USD
+            $this->db->select('COALESCE(SUM(amount_usd), 0) AS total_paid');
+            $this->db->from('payment');
+            $this->db->where(array(
+                'learner_id' => $learner_id,
+                'course_id' => $course_id,
+                'payment_status' => 'paid',
+                'delete_status' => 0
+            ));
+            if (!empty($payment_id_db)) {
+                $this->db->where('id !=', $payment_id_db);
+            }
+            $paid_row = $this->db->get()->row();
+            $total_paid = floatval($paid_row->total_paid);
+            
+            $course_amount = floatval($enrollment->amount_usd);
+            $unpaid_amount = max(0.00, $course_amount - $total_paid);
+            
+            echo json_encode(array(
+                'email' => strtolower($learner->email),
+                'phone_number' => $learner->phone_number,
+                'prefer_currency' => $enrollment->prefer_currency ?? $learner->prefer_currency ?? 'USD',
+                'currency_value' => $enrollment->currency_value ?? 1.0000,
+                'course_amount' => $course_amount,
+                'unpaid_amount' => $unpaid_amount
+            ));
+        } else {
+            echo json_encode(array());
+        }
     }
 
     // ----------------------------------------------------

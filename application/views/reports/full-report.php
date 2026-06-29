@@ -86,7 +86,7 @@
                             <td class="text-capitalize fw-semibold text-dark"><?php echo htmlspecialchars($first_name); ?></td>
                             <td class="text-capitalize fw-semibold text-dark"><?php echo htmlspecialchars($last_name); ?></td>
                             <td><?php echo htmlspecialchars($row->phone_number); ?></td>
-                            <td><?php echo htmlspecialchars(strtolower($row->email)); ?></td>
+                            <td class="text-lowercase"><?php echo htmlspecialchars(strtolower($row->email)); ?></td>
                             <td class="text-capitalize"><?php echo htmlspecialchars($row->country); ?></td>
                             <td class="fw-semibold text-dark"><?php echo $total_fees_formatted; ?></td>
                             <td class="text-center"><?php echo $total_usd_val; ?></td>

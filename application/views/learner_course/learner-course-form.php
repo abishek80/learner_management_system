@@ -81,6 +81,12 @@
                     <input name="prefer_currency" id="prefer_currency" type="text" class="form-control text-only" placeholder="e.g. INR, GBP, EUR" value="<?php echo $preferCurrency; ?>">
                 </div>
 
+                <!-- Amount (Preferred Currency) -->
+                <div class="col-lg-4 col-md-6 col-sm-12">
+                    <label class="w-100 fw-bold text-black mb-2 fs-14px">Amount (Preferred Currency)</label>
+                    <input name="amount_preferred" id="amount_preferred" type="text" class="form-control decimal" readonly placeholder="Calculated local amount" value="<?php echo (!empty($amountUsd) && !empty($currencyValue)) ? number_format((float)$amountUsd * (float)$currencyValue, 2, '.', '') : ''; ?>">
+                </div>
+
                 <!-- Classes Schedule Type (weekly / monthly) -->
                 <div class="col-lg-4 col-md-6 col-sm-12">
                     <label class="w-100 fw-bold text-black mb-2 fs-14px">Classes Schedule Type <span class="text-danger">*</span></label>
@@ -90,11 +96,7 @@
                     </select>
                 </div>
 
-                <!-- Classes Count -->
-                <div class="col-lg-4 col-md-6 col-sm-12">
-                    <label class="w-100 fw-bold text-black mb-2 fs-14px">Classes Count <span class="text-danger">*</span></label>
-                    <input name="classes_count" id="classes_count" type="text" class="form-control number-only" placeholder="Number of classes" value="<?php echo $classesCount; ?>">
-                </div>
+
 
                 <!-- EMI Count -->
                 <div class="col-lg-4 col-md-6 col-sm-12">
@@ -117,6 +119,70 @@
 
 <script>
     $(document).ready(function() {
+        // Currency Conversion Calculation using ExchangeRate API
+        function triggerCurrencyConversion() {
+            var usdAmount = parseFloat($('#amount_usd').val());
+            var preferCurrency = $('#prefer_currency').val().toUpperCase().trim();
+            
+            if (!isNaN(usdAmount) && preferCurrency) {
+                if (preferCurrency === 'USD') {
+                    $('#currency_value').val('1.0000');
+                    $('#amount_preferred').val(usdAmount.toFixed(2));
+                } else {
+                    // Fetch exchange rate from API
+                    $.ajax({
+                        url: 'https://open.er-api.com/v6/latest/USD',
+                        type: 'GET',
+                        dataType: 'json',
+                        success: function(data) {
+                            if (data && data.rates && data.rates[preferCurrency]) {
+                                var rate = parseFloat(data.rates[preferCurrency]);
+                                $('#currency_value').val(rate.toFixed(4));
+                                var localAmount = usdAmount * rate;
+                                $('#amount_preferred').val(localAmount.toFixed(2));
+                            } else {
+                                $('#currency_value').val('1.0000');
+                                $('#amount_preferred').val(usdAmount.toFixed(2));
+                            }
+                        },
+                        error: function() {
+                            $('#currency_value').val('1.0000');
+                            $('#amount_preferred').val(usdAmount.toFixed(2));
+                        }
+                    });
+                }
+            } else {
+                $('#amount_preferred').val('');
+            }
+        }
+
+        $(document).on('input', '#amount_usd', function() {
+            triggerCurrencyConversion();
+        });
+
+        $(document).on('input', '#prefer_currency', function() {
+            triggerCurrencyConversion();
+        });
+
+        // 0. When learner is selected, fetch their preferred currency
+        $('#learner_id').on('change', function() {
+            var learner_id = $(this).val();
+            if (learner_id) {
+                $.ajax({
+                    url: '<?php echo base_url(); ?>get_learner_preferred_currency',
+                    type: 'POST',
+                    dataType: 'json',
+                    data: { learner_id: learner_id },
+                    success: function(data) {
+                        if (data && data.prefer_currency) {
+                            $('#prefer_currency').val(data.prefer_currency);
+                            triggerCurrencyConversion();
+                        }
+                    }
+                });
+            }
+        });
+
         // 1. Cascading category -> courses
         $('#category_id').on('change', function() {
             var department_id = $(this).val();
@@ -129,14 +195,20 @@
                     success: function(data) {
                         var courseSelect = $('#course_id');
                         courseSelect.empty();
+                        courseSelect.append('<option value="">Select Course</option>');
                         $.each(data, function(index, course) {
                             courseSelect.append('<option value="' + course.id + '">' + course.course_name + '</option>');
                         });
+                        // Set selected if we are editing
+                        var selectedCourseId = '<?php echo $courseId; ?>';
+                        if (selectedCourseId) {
+                            courseSelect.val(selectedCourseId);
+                        }
                         courseSelect.trigger('change');
                     }
                 });
             } else {
-                $('#course_id').empty().trigger('change');
+                $('#course_id').empty().append('<option value="">Select Course</option>').trigger('change');
             }
         });
 
@@ -152,6 +224,7 @@
                     data: { course_id: course_id },
                     success: function(data) {
                         $('#amount_usd').val(data.amount_usd);
+                        triggerCurrencyConversion();
                     }
                 });
 
@@ -178,9 +251,17 @@
                 });
             } else {
                 $('#amount_usd').val('');
-                $('#batch_id').empty().trigger('change');
+                $('#batch_id').empty().append('<option value="">Select Batch</option>').trigger('change');
             }
         });
+
+        // Trigger initial category load on page ready
+        if ($('#category_id').val()) {
+            $('#category_id').trigger('change');
+        }
+
+        // Initial currency trigger if loaded in edit mode
+        triggerCurrencyConversion();
     });
 
     // Save Function with validation
@@ -194,7 +275,6 @@
             amount_usd: { required: true, number: true },
             prefer_currency: { required: true },
             classes_type: { required: true },
-            classes_count: { required: true, digits: true },
             emi_count: { required: true, digits: true },
             status: { required: true }
         },
@@ -207,7 +287,6 @@
             amount_usd: "Please enter USD amount",
             prefer_currency: "Please enter currency code",
             classes_type: "Please select schedule type",
-            classes_count: "Please enter number of classes",
             emi_count: "Please enter number of EMIs",
             status: "Please select status"
         },
